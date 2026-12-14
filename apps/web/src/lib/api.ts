@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { z } from "zod";
+import { apiUrl } from "./api-url";
 
 /**
  * Server-side access to the Boxtopus API. The web app never touches the database: every read goes through
@@ -8,7 +9,7 @@ import { z } from "zod";
  *
  * It forwards the visitor's cookie to the API, and the API decides. We trust nothing here beyond the shape.
  */
-const API_URL = process.env.API_URL ?? "http://localhost:4000";
+const API_URL = apiUrl();
 
 const Role = z.enum(["OWNER", "STAFF"]);
 export type Role = z.infer<typeof Role>;
