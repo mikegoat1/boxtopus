@@ -1,4 +1,4 @@
-import { Role } from "@boxtopus/db";
+import { OrderStatus, Role } from "@boxtopus/db";
 import { hashPassword } from "../../src/modules/auth/password.js";
 import type { TestDb } from "./db.js";
 
@@ -22,8 +22,13 @@ export async function createUser(
 }
 
 /** Creates a store AND its OWNER membership, mirroring the real invariant (owner_id has an OWNER row). */
-export async function createStore(db: TestDb, ownerId: string, name: string): Promise<{ id: string; name: string }> {
-  const store = await db.store.create({ data: { ownerId, name } });
+export async function createStore(
+  db: TestDb,
+  ownerId: string,
+  name: string,
+  options: { timezone?: string; currency?: string } = {},
+): Promise<{ id: string; name: string }> {
+  const store = await db.store.create({ data: { ownerId, name, ...options } });
   await db.storeMember.create({ data: { storeId: store.id, userId: ownerId, role: Role.OWNER } });
   return { id: store.id, name };
 }
@@ -50,4 +55,53 @@ export async function createWorld(db: TestDb) {
   await addMember(db, storeA.id, bob.id, Role.STAFF);
 
   return { alice, bob, carol, dave, erin, storeA, storeB };
+}
+
+export interface OrderSpec {
+  number?: string;
+  status?: OrderStatus;
+  placedAt?: Date;
+  billingName?: string | null;
+  billingEmail?: string | null;
+  totalCents?: number;
+  currency?: string;
+}
+
+/**
+ * Insert orders for a store in bulk. Anything not given gets a sensible default; `number` defaults to an
+ * increasing sequence starting at 1001 (per call), and externalId always equals number.
+ */
+export async function createOrders(db: TestDb, storeId: string, specs: OrderSpec[], startNumber = 1001): Promise<void> {
+  await db.order.createMany({
+    data: specs.map((spec, i) => {
+      const number = spec.number ?? String(startNumber + i);
+      const totalCents = spec.totalCents ?? 1000 + i;
+      return {
+        storeId,
+        externalId: number,
+        number,
+        status: spec.status ?? OrderStatus.PROCESSING,
+        currency: spec.currency ?? "USD",
+        subtotalCents: totalCents,
+        totalCents,
+        billingName: spec.billingName === undefined ? `Customer ${number}` : spec.billingName,
+        billingEmail: spec.billingEmail === undefined ? `customer${number}@example.test` : spec.billingEmail,
+        placedAt: spec.placedAt ?? new Date(Date.UTC(2026, 0, 1, 0, 0, 0) + i * 60_000),
+      };
+    }),
+  });
+}
+
+export async function addItems(
+  db: TestDb,
+  storeId: string,
+  orderId: string,
+  items: Array<{ sku: string; name: string; quantity: number; unitPriceCents: number }>,
+): Promise<void> {
+  // One at a time, so createdAt reflects the insertion order (the API returns items in that order).
+  for (const [i, item] of items.entries()) {
+    await db.orderItem.create({
+      data: { storeId, orderId, externalId: String(i + 1), ...item, totalCents: item.quantity * item.unitPriceCents },
+    });
+  }
 }

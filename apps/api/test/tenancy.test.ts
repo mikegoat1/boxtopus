@@ -50,7 +50,7 @@ describe("tenancy: stores and roles", () => {
       const { alice, bob, storeA } = await createWorld(ctx.db);
       const asAlice = await (await loginAgent(ctx.app, alice)).get(`/stores/${storeA.id}`);
       expect(asAlice.status).toBe(200);
-      expect(asAlice.body.store).toEqual({ id: storeA.id, name: "Alpha Shop", role: "OWNER" });
+      expect(asAlice.body.store).toEqual({ id: storeA.id, name: "Alpha Shop", role: "OWNER", timezone: "UTC", currency: "USD" });
 
       const asBob = await (await loginAgent(ctx.app, bob)).get(`/stores/${storeA.id}`);
       expect(asBob.status).toBe(200);

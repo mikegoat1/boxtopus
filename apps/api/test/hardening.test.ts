@@ -220,6 +220,22 @@ describe("request ids and logging", () => {
     expect(all).toContain("[redacted]"); // the cookie/authorization fields are present but censored
   });
 
+  it("never logs the query string: a search box can hold a customer's name or email", async () => {
+    logs.length = 0;
+    const { alice, storeA } = await createWorld(ctx.db);
+    const agent = await loginAgent(ctx.app, alice);
+    logs.length = 0;
+    await agent.get(`/stores/${storeA.id}/orders?q=${encodeURIComponent("jane.doe@example.test")}&status=SHIPPED`);
+
+    const all = logs.join("\n");
+    expect(all).not.toMatch(/jane/i);
+    expect(all).not.toContain("example.test");
+    const line = parsed().find((l) => (l["req"] as { url?: string } | undefined)?.url?.startsWith(`/stores/${storeA.id}/orders`));
+    const req = line?.["req"] as { url?: string; query?: unknown } | undefined;
+    expect(req?.url).toBe(`/stores/${storeA.id}/orders`); // the path only: still useful for debugging
+    expect(req?.query).toBeUndefined();
+  });
+
   it("does not log health probes (they would drown out everything else)", async () => {
     logs.length = 0;
     await request(ctx.app).get("/health/live");

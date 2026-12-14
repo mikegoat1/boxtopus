@@ -67,6 +67,18 @@ docker-compose.yml   Postgres 18 (volume mounted at /var/lib/postgresql, as Post
 
 Tests run against a separate `boxtopus_test` database: `pnpm --filter @boxtopus/api test`.
 
+## Orders dashboard
+
+After signing in, `/stores` lists your stores and `/stores/<id>/orders` shows that store's orders, newest first. Both OWNER and STAFF can use it.
+
+- **Filters** live in the URL (so a view can be bookmarked or shared): search (`q`: order number *prefix*, or a customer name or email *containing* the text, case-insensitive), status (one or more), and a date range. Dates are whole days **in the store's own timezone**, so "Nov 1" for a Los Angeles store means Nov 1 in Los Angeles, including the 25-hour day when daylight saving ends.
+- **Paging** is keyset (`nextCursor`), not page numbers, so it stays fast and never skips or repeats an order, even when many orders share a timestamp.
+- **Export CSV** downloads exactly what the filters select, streamed in pages of 1,000 so memory stays flat however large the store is, and it stops reading from the database if you close the tab. The file is UTF-8 with a BOM (Excel reads accents correctly), money is exact decimal text from integer cents, and any cell that could be run as a spreadsheet formula (a customer typing `=HYPERLINK(...)` as their name) is neutralized with a leading apostrophe.
+- API: `GET /stores/:storeId/orders`, `/orders/export.csv`, `/orders/:orderId`. The store always comes from the URL plus a membership check; another store's order id is a 404 identical to a missing one.
+- Request logs record the path only, never the query string, because the search box can hold a customer's name or email.
+
+Not built yet: indexes (Step 4 measures first, so today's search scans the table), order detail page, and write-back to WooCommerce.
+
 ## The seed
 
 `pnpm db:seed` truncates every table, then inserts 5 users, 3 stores, 10,000 customers, **50,000 orders** and about 104,000 items. It is deterministic (fixed faker seed and reference date): every run produces the same data, and it ends by checking its own invariants.

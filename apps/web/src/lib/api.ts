@@ -24,7 +24,7 @@ const MembersSchema = z.object({
 });
 export type Member = z.infer<typeof MembersSchema>["members"][number];
 
-async function apiGet<S extends z.ZodType>(path: string, schema: S): Promise<{ status: number; data: z.output<S> | null }> {
+export async function apiGet<S extends z.ZodType>(path: string, schema: S): Promise<{ status: number; data: z.output<S> | null }> {
   const cookie = (await cookies()).toString();
   const res = await fetch(`${API_URL}${path}`, {
     headers: { cookie, accept: "application/json" },

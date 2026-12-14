@@ -3,7 +3,7 @@ import Link from "next/link";
 const STEPS = [
   { label: "Foundation", note: "Monorepo, database, seed", done: true },
   { label: "Auth and roles", note: "Login, OWNER / STAFF per store", done: true },
-  { label: "Orders dashboard", note: "Search, filter, export CSV", done: false },
+  { label: "Orders dashboard", note: "Search, filter, export CSV", done: true },
 ];
 
 export default function Home() {
@@ -18,6 +18,9 @@ export default function Home() {
         <nav aria-label="Primary" className="mt-2 flex gap-4 text-sm font-medium">
           <Link href="/login" className="underline underline-offset-4">
             Log in
+          </Link>
+          <Link href="/stores" className="underline underline-offset-4">
+            Orders
           </Link>
           <Link href="/admin" className="underline underline-offset-4">
             Admin
