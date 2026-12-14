@@ -79,6 +79,9 @@ model User {
   passwordHash String?  @map("password_hash")
   /// Stripe customer id. Created at checkout start and stored BEFORE redirecting, so early subscription events can be matched to a user. Nullable until billing starts (Step 6).
   stripeCustomerId String? @unique @map("stripe_customer_id")
+  /// Session revocation. Every session token carries the version it was issued at; logout and password
+  /// change bump this, so all older tokens stop working. Stateless JWTs cannot be revoked any other way.
+  tokenVersion     Int      @default(0) @map("token_version")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 

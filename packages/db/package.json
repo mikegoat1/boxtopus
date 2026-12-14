@@ -19,6 +19,7 @@
     "migrate:deploy": "prisma migrate deploy",
     "migrate:reset": "prisma migrate reset --force",
     "guard": "tsx prisma/seed/guard-cli.ts",
+    "test-db": "tsx scripts/test-db.ts",
     "seed": "prisma db seed",
     "studio": "prisma studio"
   },
