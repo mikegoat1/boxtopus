@@ -30,6 +30,8 @@ pnpm --filter @boxtopus/web dev    # http://localhost:3000
 
 The web app forwards `/api/*` to the API, so `http://localhost:3000/api/health/ready` also works.
 
+Open `http://localhost:3000/login` and sign in with a seeded user (see [Local logins](#local-logins)). `/admin` is the owners-only area: it redirects to the login page when you are signed out and tells STAFF it is for owners. Access is always decided by the API; the web app's `proxy.ts` only does a quick redirect when there is no cookie at all.
+
 ## Repository layout
 
 ```
@@ -50,6 +52,8 @@ docker-compose.yml   Postgres 18 (volume mounted at /var/lib/postgresql, as Post
 | `pnpm db:reset` | Drop everything, re-apply migrations, re-seed. Guarded |
 | `pnpm typecheck` / `pnpm build` | Typecheck / build every package |
 | `pnpm --filter @boxtopus/web lint` | Lint the web app |
+| `pnpm --filter @boxtopus/api test` | API tests against a real Postgres (`boxtopus_test`, created automatically) |
+| `pnpm --filter @boxtopus/web test` | Web unit tests |
 
 ## API security at a glance
 
