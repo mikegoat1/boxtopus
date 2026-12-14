@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
 import { createPrismaClient } from "../../src/client.js";
+import { DEV_USER_PASSWORD } from "../../src/dev-credentials.js";
 import { assertSafeToWipe } from "./guard.js";
 import { BATCH_SIZE, buildStatic, initGenerator, orderBatches } from "./generate.js";
 import { verify } from "./verify.js";
@@ -60,6 +61,9 @@ async function main(): Promise<void> {
 
     const ok = await verify(prisma);
     if (!ok) process.exitCode = 1;
+
+    console.log(`\nLocal dev logins (password for all: ${DEV_USER_PASSWORD}):`);
+    for (const u of data.users) console.log(`  ${u.email}`);
   } finally {
     await prisma.$disconnect();
   }

@@ -69,6 +69,16 @@ Tests run against a separate `boxtopus_test` database: `pnpm --filter @boxtopus/
 
 Because it is destructive, it refuses to run unless **all** of these hold: `ALLOW_DESTRUCTIVE_SEED=1` is set (only in your local `.env`), the database name is `boxtopus` or `boxtopus_test`, `NODE_ENV` is not `production`, and every user in the database has an `@boxtopus.test` email. Never set `ALLOW_DESTRUCTIVE_SEED` on a host.
 
+### Local logins
+
+Every seeded user can log in with the password `boxtopus-local-dev`. This is public on purpose: those accounts only exist in a local dev database, because the seed refuses to run anywhere else.
+
+| Email | Role |
+|---|---|
+| `owner1@boxtopus.test` | OWNER of Tidepool Tees and Inkwell Supply |
+| `owner2@boxtopus.test` | OWNER of Coral Kitchen |
+| `staff.a@boxtopus.test` / `staff.b@boxtopus.test` / `staff.c@boxtopus.test` | STAFF of Tidepool Tees / Inkwell Supply / Coral Kitchen |
+
 ## Notes
 
 - **Prisma is pinned to 7.10.1** (`prisma`, `@prisma/client`, `@prisma/adapter-pg`, all exact). npm's `latest` tag for `prisma` currently points at an 8.0 release candidate; do not `pnpm add prisma` without a version.
