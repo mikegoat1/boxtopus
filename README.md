@@ -77,7 +77,7 @@ After signing in, `/stores` lists your stores and `/stores/<id>/orders` shows th
 - API: `GET /stores/:storeId/orders`, `/orders/export.csv`, `/orders/:orderId`. The store always comes from the URL plus a membership check; another store's order id is a 404 identical to a missing one.
 - Request logs record the path only, never the query string, because the search box can hold a customer's name or email.
 
-Not built yet: indexes (Step 4 measures first, so today's search scans the table), order detail page, and write-back to WooCommerce.
+Indexes were added after measuring: see [docs/performance.md](docs/performance.md) for the before/after numbers. Not built yet: order detail page and write-back to WooCommerce.
 
 ## The seed
 
@@ -100,4 +100,5 @@ Every seeded user can log in with the password `boxtopus-local-dev`. This is pub
 - **Prisma is pinned to 7.10.1** (`prisma`, `@prisma/client`, `@prisma/adapter-pg`, all exact). npm's `latest` tag for `prisma` currently points at an 8.0 release candidate; do not `pnpm add prisma` without a version.
 - **TypeScript is 6.0.3**, not 7: `typescript-eslint` (and `eslint-config-next`) do not support TypeScript 7 yet. Typecheck and build work on 7; linting does not.
 - pnpm blocks dependency install scripts by default. Approved builds live in `pnpm-workspace.yaml` (`allowBuilds`).
+- **`API_PORT` / `API_URL` are read from the repo-root `.env` by the web app too** (only those two keys; the web app never sees `DATABASE_URL` or the JWT secret), so changing the API port in one place keeps the `/api` proxy working. A real environment variable still wins over the file.
 - The database is the single source of tenant data: every tenant table carries a `store_id`, and the API (not the web app) is responsible for scoping every query to a store.
