@@ -59,7 +59,13 @@ function whereFor(storeId: string, filters: OrderFilters, after?: Position): Pri
   if (after) {
     // Keyset: strictly AFTER (placed_at, id) in the (placed_at DESC, id DESC) order. The id tie-break is what
     // keeps orders that share a timestamp from being skipped or repeated across pages.
+    //
+    // The leading `placedAt <= cursor` is logically redundant but it matters: Postgres can only use an OR as a
+    // filter, so without it the scan starts at the newest order and discards every row before the cursor (cost grows
+    // with page depth: 10,118 buffers at page 200). With it, the bound becomes an index condition and the scan
+    // seeks straight to the cursor (55 buffers, the same at any depth). See docs/performance.md.
     and.push({
+      placedAt: { lte: after.placedAt },
       OR: [{ placedAt: { lt: after.placedAt } }, { placedAt: after.placedAt, id: { lt: after.id } }],
     });
   }
