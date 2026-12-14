@@ -2,9 +2,26 @@ import type { Express } from "express";
 import { createPrismaClient } from "@boxtopus/db";
 import { afterAll, beforeAll, beforeEach } from "vitest";
 import { createApp } from "../../src/app.js";
+import { createLogger } from "../../src/logger.js";
+import type { LimitRule, Limits } from "../../src/http/limits.js";
 import { buildAuthConfig, type AuthConfig, type NodeEnv } from "../../src/modules/auth/config.js";
 import { TEST_JWT_SECRET } from "../test-env.js";
 import { assertTestDatabase, truncateAll, type TestDb } from "./db.js";
+
+export const TEST_ORIGIN = "http://localhost:3000";
+
+/** Effectively unlimited, so ordinary tests (which log in many times from one IP) never trip a limiter. */
+const RELAXED: LimitRule = { windowMs: 60_000, limit: 1_000_000 };
+
+export interface TestAppOptions {
+  nodeEnv?: NodeEnv;
+  /** Override individual rate limits; anything not given is effectively unlimited. */
+  limits?: { general?: LimitRule; loginPerIp?: LimitRule; loginPerEmail?: LimitRule };
+  allowedOrigins?: readonly string[];
+  trustProxyHops?: number;
+  /** Collect every log line (as a JSON string) here. Without it, logging is silent. */
+  logs?: string[];
+}
 
 export interface TestContext {
   readonly app: Express;
@@ -17,10 +34,16 @@ export interface TestContext {
  * app (no listen(), Supertest drives it in-process), and empties every table before each test.
  * `nodeEnv: "production"` builds the app with production cookie settings (__Host- prefix, Secure).
  */
-export function useTestApp(options: { nodeEnv?: NodeEnv } = {}): TestContext {
+export function useTestApp(options: TestAppOptions = {}): TestContext {
   let db: TestDb | undefined;
   let app: Express | undefined;
   const config = buildAuthConfig({ nodeEnv: options.nodeEnv ?? "test", jwtSecret: TEST_JWT_SECRET });
+  const limits: Limits = {
+    general: options.limits?.general ?? RELAXED,
+    loginPerIp: options.limits?.loginPerIp ?? RELAXED,
+    loginPerEmail: options.limits?.loginPerEmail ?? RELAXED,
+  };
+  const sink = options.logs;
 
   beforeAll(async () => {
     const url = process.env["DATABASE_URL"];
@@ -28,18 +51,26 @@ export function useTestApp(options: { nodeEnv?: NodeEnv } = {}): TestContext {
     const client = createPrismaClient(url, { max: 5 });
     await assertTestDatabase(client);
     db = client;
+  });
+
+  beforeEach(async () => {
+    if (!db) throw new Error("test db is not ready");
+    const client = db;
+    await truncateAll(client);
+    // A NEW app per test: the rate limiters keep their counters in memory, and one test's failed logins must
+    // never count against the next test (a fresh process has fresh counters).
     app = createApp({
       db: client,
       config,
+      logger: sink ? createLogger("info", { write: (line: string) => void sink.push(line) }) : createLogger("silent"),
+      allowedOrigins: options.allowedOrigins ?? [TEST_ORIGIN],
+      trustProxyHops: options.trustProxyHops ?? 0,
+      limits,
       checkDb: async () => {
         await client.$queryRaw`SELECT 1`;
       },
       isShuttingDown: () => false,
     });
-  });
-
-  beforeEach(async () => {
-    if (db) await truncateAll(db);
   });
 
   afterAll(async () => {

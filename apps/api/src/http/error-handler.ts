@@ -45,7 +45,7 @@ export const notFoundHandler: RequestHandler = (req, res) => {
  *   Prisma P2025        -> 404 (record not found)
  *   anything else       -> 500, with NO internal message leaked to the client
  */
-export const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, next) => {
+export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, next) => {
   if (res.headersSent) {
     next(err); // too late to send JSON; let Express close the connection
     return;
@@ -81,6 +81,6 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, next)
   }
 
   // Unexpected: log the real error server-side, tell the client nothing specific.
-  console.error("Unhandled error:", err);
+  req.log.error({ err }, "unhandled error");
   res.status(500).json(body("internal_error", "Something went wrong"));
 };

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Db } from "@boxtopus/db";
 import { HttpError } from "../../http/errors.js";
+import type { Limiters } from "../../http/rate-limit.js";
 import { getInput, validate } from "../../http/validate.js";
 import { getUser } from "../../http/locals.js";
 import { requireAuth } from "../../http/require-auth.js";
@@ -12,10 +13,11 @@ import { signSession, verifySession } from "./token.js";
 
 const loginSchemas = { body: LoginBody };
 
-export function authRouter(db: Db, config: AuthConfig): Router {
+export function authRouter(db: Db, config: AuthConfig, limiters: Limiters): Router {
   const router = Router();
 
-  router.post("/auth/login", validate(loginSchemas), async (_req, res) => {
+  // Order: cheap per-IP cap first, then validate (so the email is normalized), then the per-IP+email cap.
+  router.post("/auth/login", limiters.loginPerIp, validate(loginSchemas), limiters.loginPerEmail, async (_req, res) => {
     const { body } = getInput<typeof loginSchemas>(res);
     const user = await authenticate(db, body.email, body.password);
     if (!user) {

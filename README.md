@@ -51,6 +51,18 @@ docker-compose.yml   Postgres 18 (volume mounted at /var/lib/postgresql, as Post
 | `pnpm typecheck` / `pnpm build` | Typecheck / build every package |
 | `pnpm --filter @boxtopus/web lint` | Lint the web app |
 
+## API security at a glance
+
+- **Sessions:** a short-lived (15 minute) JWT in an `HttpOnly`, `SameSite=Lax` cookie; `__Host-` prefixed and `Secure` in production. Logout revokes it server-side (`users.token_version`).
+- **Passwords:** argon2id via Node's built-in `crypto.argon2` (19 MiB, 2 passes). Unknown emails cost the same time as wrong passwords.
+- **Tenancy:** the store always comes from `/stores/:storeId` plus a membership check; roles are read from the database on every request. A store you don't belong to looks exactly like one that doesn't exist (404).
+- **CSRF and CORS:** state-changing requests from a foreign `Origin` are rejected; CORS allows only `ALLOWED_ORIGINS`.
+- **Rate limits:** failed logins per IP and email, all logins per IP, and a general per-IP ceiling. Counters are in memory, so they are per API process.
+- **Logs:** JSON (pino) with a request id (also returned as `X-Request-Id`); cookies, authorization headers and passwords are redacted.
+- **Production refuses to boot** with the placeholder `JWT_SECRET`, without `ALLOWED_ORIGINS`, or with localhost origins. See `.env.example` for every setting.
+
+Tests run against a separate `boxtopus_test` database: `pnpm --filter @boxtopus/api test`.
+
 ## The seed
 
 `pnpm db:seed` truncates every table, then inserts 5 users, 3 stores, 10,000 customers, **50,000 orders** and about 104,000 items. It is deterministic (fixed faker seed and reference date): every run produces the same data, and it ends by checking its own invariants.
