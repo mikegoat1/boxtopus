@@ -12,6 +12,9 @@ export interface SessionUser {
 export interface Tenant {
   storeId: string;
   storeName: string;
+  /** IANA timezone of the store (for example America/Los_Angeles): "a day" means a day HERE. */
+  timezone: string;
+  currency: string;
   role: Role;
 }
 

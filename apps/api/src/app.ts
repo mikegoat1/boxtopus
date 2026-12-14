@@ -10,6 +10,7 @@ import { createLimiters } from "./http/rate-limit.js";
 import { requestLogging } from "./http/request-logging.js";
 import { corsMiddleware, originCheck } from "./http/security.js";
 import { healthRouter, type HealthDeps } from "./modules/health/health.routes.js";
+import { ordersRouter } from "./modules/orders/orders.routes.js";
 import { storesRouter } from "./modules/stores/stores.routes.js";
 
 /** Everything the app needs from the outside. Injected, so tests can pass fakes and never call listen(). */
@@ -56,6 +57,7 @@ export function createApp(deps: AppDeps): Express {
 
   app.use(authRouter(deps.db, deps.config, limiters));
   app.use(storesRouter(deps.db, deps.config));
+  app.use(ordersRouter(deps.db, deps.config));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

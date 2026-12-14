@@ -22,7 +22,9 @@ export function storesRouter(db: Db, config: AuthConfig): Router {
 
   router.get("/stores/:storeId", auth, requireStoreMember(db), (_req, res) => {
     const tenant = getTenant(res);
-    res.json({ store: { id: tenant.storeId, name: tenant.storeName, role: tenant.role } });
+    res.json({
+      store: { id: tenant.storeId, name: tenant.storeName, role: tenant.role, timezone: tenant.timezone, currency: tenant.currency },
+    });
   });
 
   // OWNER only. The store comes from res.locals.tenant, never from the request.

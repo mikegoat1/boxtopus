@@ -24,12 +24,18 @@ export function requireStoreMember(db: Db, allowedRoles?: readonly Role[]): Requ
 
     const membership = await db.storeMember.findUnique({
       where: { userId_storeId: { userId: user.id, storeId } },
-      select: { role: true, store: { select: { name: true } } },
+      select: { role: true, store: { select: { name: true, timezone: true, currency: true } } },
     });
     if (!membership) throw notFound();
     if (allowedRoles && !allowedRoles.includes(membership.role)) throw forbidden();
 
-    res.locals["tenant"] = { storeId, storeName: membership.store.name, role: membership.role };
+    res.locals["tenant"] = {
+      storeId,
+      storeName: membership.store.name,
+      timezone: membership.store.timezone,
+      currency: membership.store.currency,
+      role: membership.role,
+    };
     next();
   };
 }
