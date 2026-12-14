@@ -3,7 +3,8 @@
 //   - Table and column names are snake_case in the DB (@@map / @map); Prisma fields are camelCase.
 //   - Money is integer cents. Currency is ISO-4217 per order.
 //   - All timestamps are timestamptz(3), stored in UTC.
-//   - Only structural indexes (PK / UNIQUE) live here. Performance indexes come in Step 4.
+//   - Performance indexes (Step 4) are declared with @@index. The text-search ones Prisma cannot express
+//     (trigram GIN, text_pattern_ops) are hand-written in the migration that adds them.
 
 generator client {
   provider            = "prisma-client"
@@ -116,6 +117,7 @@ model Store {
   orders        Order[]
   webhookEvents WebhookEvent[]
 
+  @@index([ownerId], map: "stores_owner_id_idx")
   @@map("stores")
 }
 
@@ -132,6 +134,7 @@ model StoreMember {
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, storeId])
+  @@index([storeId], map: "store_members_store_id_idx")
   @@map("store_members")
 }
 
@@ -203,6 +206,18 @@ model Order {
   @@unique([storeId, externalId])
   // Redundant with the PK on purpose: it is the target of the composite FK from order_items.
   @@unique([storeId, id])
+  // List page: newest first within a store. Matches ORDER BY placed_at DESC, id DESC, so Postgres reads the first
+  // page straight off the index instead of sorting every row of the store.
+  @@index([storeId, placedAt(sort: Desc), id(sort: Desc)], map: "orders_store_placed_idx")
+  // Same, when a status filter is on (the dashboard's most common filter).
+  @@index([storeId, status, placedAt(sort: Desc), id(sort: Desc)], map: "orders_store_status_placed_idx")
+  // Search (LIKE 'abc%' on number, ILIKE '%term%' on name/email): trigram GIN indexes make both prefix and
+  // middle-of-the-text matches indexable. (A btree with text_pattern_ops would serve the prefix, but Prisma cannot
+  // read btree operator classes back, so every `migrate dev` would see it as drift.)
+  @@index([number(ops: raw("gin_trgm_ops"))], type: Gin, map: "orders_number_trgm_idx")
+  @@index([billingName(ops: raw("gin_trgm_ops"))], type: Gin, map: "orders_billing_name_trgm_idx")
+  @@index([billingEmail(ops: raw("gin_trgm_ops"))], type: Gin, map: "orders_billing_email_trgm_idx")
+  @@index([customerId], map: "orders_customer_id_idx") // ON DELETE SET NULL has to find a customer's orders
   @@map("orders")
 }
 
@@ -225,6 +240,7 @@ model OrderItem {
   order Order @relation(fields: [storeId, orderId], references: [storeId, id], onDelete: Cascade)
 
   @@unique([orderId, externalId])
+  @@index([storeId, orderId], map: "order_items_store_order_idx") // the composite FK to orders cascades through this
   @@map("order_items")
 }
 
@@ -273,5 +289,6 @@ model WebhookEvent {
   store Store? @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   @@unique([source, externalId])
+  @@index([status, receivedAt], map: "webhook_events_status_received_idx")
   @@map("webhook_events")
 }
