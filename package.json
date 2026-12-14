@@ -1,0 +1,21 @@
+{
+  "name": "boxtopus",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Order-operations dashboard for small online stores.",
+  "packageManager": "pnpm@12.28.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:nuke": "docker compose down -v",
+    "db:generate": "pnpm --filter @boxtopus/db build",
+    "db:migrate": "pnpm --filter @boxtopus/db migrate:dev && pnpm db:generate",
+    "db:seed": "pnpm --filter @boxtopus/db seed",
+    "db:reset": "pnpm --filter @boxtopus/db guard && pnpm --filter @boxtopus/db migrate:reset && pnpm db:generate && pnpm db:seed",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck"
+  }
+}

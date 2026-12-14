@@ -2,4 +2,64 @@
 
 Order-operations dashboard for small online stores: WooCommerce sync, search/filter/export, Stripe subscriptions, Twilio shipping texts, and an AI assistant for daily summaries and reply drafts.
 
-Status: planning.
+**Status:** Step 1 (foundation) is built: monorepo, Postgres schema, a deterministic 50,000-order seed, an API skeleton, and a web placeholder. Auth, the orders dashboard and the integrations come in later steps.
+
+## Prerequisites
+
+- [nvm](https://github.com/nvm-sh/nvm) (the repo pins Node 26 in `.nvmrc`)
+- [Docker](https://www.docker.com/) with Compose v2
+- pnpm 12 (`npm i -g pnpm@12.28.0` under Node 26). The root `package.json` pins the version.
+
+## Quick start
+
+```bash
+nvm use                    # Node 26
+cp .env.example .env       # local config (git-ignored). Edit the password if you like.
+pnpm install
+pnpm db:up                 # Postgres 18 in Docker, waits until healthy
+pnpm db:migrate            # applies the migrations and builds the Prisma client
+pnpm db:seed               # 50,000 fake orders (about 30 seconds), then verifies them
+```
+
+Then run the two apps (separate terminals):
+
+```bash
+pnpm --filter @boxtopus/api dev    # http://localhost:4000/health/ready
+pnpm --filter @boxtopus/web dev    # http://localhost:3000
+```
+
+The web app forwards `/api/*` to the API, so `http://localhost:3000/api/health/ready` also works.
+
+## Repository layout
+
+```
+apps/api         Express 5 API. The ONLY process that talks to the database.
+apps/web         Next.js frontend. Talks to the API over HTTP; never imports the db package.
+packages/db      Prisma schema, migrations, generated client, seed.
+docker-compose.yml   Postgres 18 (volume mounted at /var/lib/postgresql, as Postgres 18+ requires).
+```
+
+## Useful commands
+
+| Command | What it does |
+|---|---|
+| `pnpm db:up` / `pnpm db:down` | Start / stop Postgres (data is kept) |
+| `pnpm db:nuke` | Stop Postgres **and delete its data volume** |
+| `pnpm db:migrate` | Apply migrations (`prisma migrate dev`) and rebuild the client |
+| `pnpm db:seed` | Wipe and re-seed the database. Guarded: see below |
+| `pnpm db:reset` | Drop everything, re-apply migrations, re-seed. Guarded |
+| `pnpm typecheck` / `pnpm build` | Typecheck / build every package |
+| `pnpm --filter @boxtopus/web lint` | Lint the web app |
+
+## The seed
+
+`pnpm db:seed` truncates every table, then inserts 5 users, 3 stores, 10,000 customers, **50,000 orders** and about 104,000 items. It is deterministic (fixed faker seed and reference date): every run produces the same data, and it ends by checking its own invariants.
+
+Because it is destructive, it refuses to run unless **all** of these hold: `ALLOW_DESTRUCTIVE_SEED=1` is set (only in your local `.env`), the database name is `boxtopus` or `boxtopus_test`, `NODE_ENV` is not `production`, and every user in the database has an `@boxtopus.test` email. Never set `ALLOW_DESTRUCTIVE_SEED` on a host.
+
+## Notes
+
+- **Prisma is pinned to 7.10.1** (`prisma`, `@prisma/client`, `@prisma/adapter-pg`, all exact). npm's `latest` tag for `prisma` currently points at an 8.0 release candidate; do not `pnpm add prisma` without a version.
+- **TypeScript is 6.0.3**, not 7: `typescript-eslint` (and `eslint-config-next`) do not support TypeScript 7 yet. Typecheck and build work on 7; linting does not.
+- pnpm blocks dependency install scripts by default. Approved builds live in `pnpm-workspace.yaml` (`allowBuilds`).
+- The database is the single source of tenant data: every tenant table carries a `store_id`, and the API (not the web app) is responsible for scoping every query to a store.

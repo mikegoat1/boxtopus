@@ -1,0 +1,16 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+allowBuilds:
+  "@prisma/engines": true
+  esbuild: true
+  prisma: true
+  # Optional native add-ons Next.js scaffolded as "false". Revisit sharp at Step 9 if next/image
+  # optimization is used in production.
+  sharp: false
+  unrs-resolver: false
+# pnpm's supply-chain policy (minimumReleaseAge) rejects packages published in the last day.
+# @types/react@19.3.4 was published 2026-12-14; a peer dependency kept resolving to it.
+# Pin to 19.3.3 instead of relaxing the policy. Remove this override after 2026-12-15.
+overrides:
+  "@types/react": 19.3.3

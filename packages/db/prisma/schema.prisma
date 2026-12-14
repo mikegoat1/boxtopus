@@ -1,0 +1,274 @@
+// Boxtopus — Prisma ORM 7
+// Conventions:
+//   - Table and column names are snake_case in the DB (@@map / @map); Prisma fields are camelCase.
+//   - Money is integer cents. Currency is ISO-4217 per order.
+//   - All timestamps are timestamptz(3), stored in UTC.
+//   - Only structural indexes (PK / UNIQUE) live here. Performance indexes come in Step 4.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  runtime             = "nodejs"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+  // Prisma 7: the URL lives in prisma.config.ts, not here.
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum Role {
+  OWNER
+  STAFF
+
+  @@map("role")
+}
+
+enum StorePlatform {
+  WOOCOMMERCE
+
+  @@map("store_platform")
+}
+
+/// Boxtopus' normalized status. The raw Woo status is kept in orders.external_status.
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  ON_HOLD
+  SHIPPED
+  COMPLETED
+  CANCELLED
+  REFUNDED
+  FAILED
+
+  @@map("order_status")
+}
+
+// Stripe's subscription status is stored as raw text (subscriptions.stripe_status), NOT a Postgres enum:
+// Stripe owns that vocabulary, and an unknown new value must degrade gracefully, not 500 for 3 days of retries.
+// Derive access in code: hasAccess = ["active", "trialing"].includes(status); unknown => no access + log.
+
+enum WebhookSource {
+  WOOCOMMERCE
+  STRIPE
+
+  @@map("webhook_source")
+}
+
+enum WebhookEventStatus {
+  RECEIVED
+  PROCESSING
+  PROCESSED
+  FAILED
+  SKIPPED
+
+  @@map("webhook_event_status")
+}
+
+// ───────────────────────────── Identity & access ─────────────────────────────
+
+model User {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  /// Always stored lowercased (normalize at the API boundary).
+  email        String   @unique
+  name         String?
+  /// argon2id hash (Step 2). NULL = cannot log in yet (seeded or invited user).
+  passwordHash String?  @map("password_hash")
+  /// Stripe customer id. Created at checkout start and stored BEFORE redirecting, so early subscription events can be matched to a user. Nullable until billing starts (Step 6).
+  stripeCustomerId String? @unique @map("stripe_customer_id")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  ownedStores  Store[]       @relation("StoreOwner")
+  memberships  StoreMember[]
+  subscription Subscription?
+
+  @@map("users")
+}
+
+model Store {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  /// Billing owner. Exactly one per store. Also has an OWNER row in store_members.
+  ownerId     String        @map("owner_id") @db.Uuid
+  name        String
+  platform    StorePlatform @default(WOOCOMMERCE)
+  /// Woo site base URL. Woo API credentials are NOT stored in Step 1 (see Risk R9).
+  externalUrl String?       @map("external_url")
+  currency    String        @default("USD") @db.Char(3)
+  /// IANA tz name, used for "today" in daily summaries (Step 7).
+  timezone    String        @default("UTC")
+  /// Per-store WooCommerce webhook signing secret, ENCRYPTED (key from env). Never logged, never returned by the API. Set in Step 5.
+  wooWebhookSecretEnc String? @map("woo_webhook_secret_enc")
+  /// Last successful Woo reconcile/sync (Step 5 reconcile job uses modified_after = this).
+  lastSyncedAt DateTime? @map("last_synced_at") @db.Timestamptz(3)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner         User           @relation("StoreOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members       StoreMember[]
+  customers     Customer[]
+  orders        Order[]
+  webhookEvents WebhookEvent[]
+
+  @@map("stores")
+}
+
+/// Per-store role assignment (8th model, INCLUDED). Authorization is decided from this table ONLY; stores.owner_id is for billing.
+model StoreMember {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  storeId   String   @map("store_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      Role
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, storeId])
+  @@map("store_members")
+}
+
+// ───────────────────────────── Tenant data ─────────────────────────────
+
+model Customer {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  storeId    String   @map("store_id") @db.Uuid
+  /// Woo customer id. NULL for guest checkouts.
+  externalId String?  @map("external_id")
+  /// Lowercased. NULL allowed (admin/POS orders may have no email).
+  email      String?
+  firstName  String?  @map("first_name")
+  lastName   String?  @map("last_name")
+  phone      String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  store  Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  // Postgres treats NULLs as distinct, so many guests (NULL external_id) and many
+  // email-less customers per store are allowed.
+  @@unique([storeId, externalId])
+  @@unique([storeId, email])
+  // Target of the hand-written composite FK orders(store_id, customer_id) -> customers(store_id, id)
+  // (cross-store customer guard, added in the init migration SQL; see the plan, Addendum 2 decision 4).
+  @@unique([storeId, id])
+  @@map("customers")
+}
+
+model Order {
+  id                 String      @id @default(uuid(7)) @db.Uuid
+  storeId            String      @map("store_id") @db.Uuid
+  /// NULL when the order has no identifiable customer (no account, no email).
+  customerId         String?     @map("customer_id") @db.Uuid
+  /// Woo order id (string so other platforms fit later). Upsert key with store_id.
+  externalId         String      @map("external_id")
+  /// Human-facing order number (Woo "number"; may differ from id with plugins).
+  number             String
+  status             OrderStatus
+  /// Raw platform status (e.g. "wc-awaiting-shipment"), for statuses we don't map.
+  externalStatus     String?     @map("external_status")
+  currency           String      @db.Char(3)
+  subtotalCents      Int         @map("subtotal_cents")
+  discountCents      Int         @default(0) @map("discount_cents")
+  shippingCents      Int         @default(0) @map("shipping_cents")
+  taxCents           Int         @default(0) @map("tax_cents")
+  /// = subtotal - discount + shipping + tax (verified by seed)
+  totalCents         Int         @map("total_cents")
+  /// Snapshot at order time. Used for search and CSV without a join (Step 3).
+  billingName        String?     @map("billing_name")
+  billingEmail       String?     @map("billing_email")
+  shippingAddress    Json?       @map("shipping_address")
+  /// When the customer placed the order (Woo date_created). Filters and sorting use THIS, not createdAt.
+  placedAt           DateTime    @map("placed_at") @db.Timestamptz(3)
+  /// Woo date_modified. Sync ignores webhook payloads older than this (stale-update guard, Step 5).
+  externalUpdatedAt  DateTime?   @map("external_updated_at") @db.Timestamptz(3)
+  shippedAt          DateTime?   @map("shipped_at") @db.Timestamptz(3)
+  /// Set once the SHIPPED notification is sent. Makes the notifier idempotent (Step 6).
+  shippingNotifiedAt DateTime?   @map("shipping_notified_at") @db.Timestamptz(3)
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  store    Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  customer Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  items    OrderItem[]
+
+  @@unique([storeId, externalId])
+  // Redundant with the PK on purpose: it is the target of the composite FK from order_items.
+  @@unique([storeId, id])
+  @@map("orders")
+}
+
+model OrderItem {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  /// Denormalized tenant key. The composite FK guarantees it equals the order's store_id.
+  storeId        String   @map("store_id") @db.Uuid
+  orderId        String   @map("order_id") @db.Uuid
+  /// Woo line item id. Upsert key with order_id.
+  externalId     String?  @map("external_id")
+  sku            String?
+  name           String
+  quantity       Int
+  unitPriceCents Int      @map("unit_price_cents")
+  /// = quantity * unit_price_cents (verified by seed)
+  totalCents     Int      @map("total_cents")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order Order @relation(fields: [storeId, orderId], references: [storeId, id], onDelete: Cascade)
+
+  @@unique([orderId, externalId])
+  @@map("order_items")
+}
+
+// ───────────────────────────── Billing ─────────────────────────────
+
+model Subscription {
+  id                   String             @id @default(uuid(7)) @db.Uuid
+  /// One subscription per owner (covers all their stores).
+  userId               String             @unique @map("user_id") @db.Uuid
+  /// Nullable: events can arrive before the subscription row exists. Re-fetch the subscription from Stripe on EVERY event and upsert; do not order by event.created.
+  stripeSubscriptionId String?            @unique @map("stripe_subscription_id")
+  stripePriceId        String?            @map("stripe_price_id")
+  /// Raw Stripe status text, e.g. "active", "past_due".
+  stripeStatus         String             @map("stripe_status")
+  currentPeriodEnd     DateTime?          @map("current_period_end") @db.Timestamptz(3)
+  cancelAtPeriodEnd    Boolean            @default(false) @map("cancel_at_period_end")
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("subscriptions")
+}
+
+// ───────────────────────────── Ingest log ─────────────────────────────
+
+model WebhookEvent {
+  id          String             @id @default(uuid(7)) @db.Uuid
+  source      WebhookSource
+  /// Idempotency key from the provider.
+  ///   STRIPE:      the Stripe event id (globally unique), e.g. "evt_..."
+  ///   WOOCOMMERCE: "<storeId>:<X-WC-Webhook-Delivery-ID>" (Woo ids are only unique per site)
+  externalId  String             @map("external_id")
+  /// NULL for Stripe (owner-level events).
+  storeId     String?            @map("store_id") @db.Uuid
+  /// e.g. "order.updated", "customer.subscription.updated"
+  topic       String
+  status      WebhookEventStatus @default(RECEIVED)
+  payload     Json
+  attempts    Int                @default(0)
+  lastError   String?            @map("last_error")
+  receivedAt  DateTime           @default(now()) @map("received_at") @db.Timestamptz(3)
+  processedAt DateTime?          @map("processed_at") @db.Timestamptz(3)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  store Store? @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([source, externalId])
+  @@map("webhook_events")
+}
