@@ -1,6 +1,7 @@
 import { createPrismaClient } from "@boxtopus/db";
 import { createApp } from "./app.js";
 import { loadEnv } from "./env.js";
+import { buildAuthConfig } from "./modules/auth/config.js";
 
 const SHUTDOWN_GRACE_MS = 10_000;
 
@@ -12,6 +13,8 @@ function main(): void {
 
   let shuttingDown = false;
   const app = createApp({
+    db,
+    config: buildAuthConfig({ nodeEnv: env.NODE_ENV, jwtSecret: env.JWT_SECRET }),
     checkDb: async () => {
       await db.$queryRaw`SELECT 1`;
     },
