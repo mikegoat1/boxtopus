@@ -2,6 +2,8 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "module": "NodeNext",
+    // ES2023 plus Temporal, which Node 26 ships natively (used for store-timezone date filters).
+    "lib": ["ES2023", "esnext.temporal"],
     "moduleResolution": "NodeNext",
     "types": ["node"],
     "rootDir": "src",

@@ -6,6 +6,6 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["src", "prisma", "prisma.config.ts"],
+  "include": ["src", "prisma", "scripts", "prisma.config.ts"],
   "exclude": ["dist", "prisma/migrations"]
 }

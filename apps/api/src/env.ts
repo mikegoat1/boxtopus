@@ -4,14 +4,73 @@ import { z } from "zod";
  * Environment validated ONCE at boot. A bad config should crash at startup, not on the first request.
  * Zod 4: a `z.coerce.*` field with a missing key throws, so every default is spelled out with `.default()`.
  */
-const EnvSchema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  API_PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
-  DATABASE_URL: z.url(),
-  DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
-});
+const DEV_ORIGINS = ["http://localhost:3000"];
+const PLACEHOLDER_SECRET_PREFIX = "local-dev-only"; // the value committed in .env.example
+
+const EnvSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    API_PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
+    DATABASE_URL: z.url(),
+    DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+    // Signs session tokens. Neither jose nor jsonwebtoken rejects a short HS256 secret, so WE enforce the
+    // length: at least 32 bytes (HS256 uses a 256-bit key). Generate one with: openssl rand -base64 48
+    JWT_SECRET: z
+      .string()
+      .refine((s) => Buffer.byteLength(s, "utf8") >= 32, "must be at least 32 bytes (try: openssl rand -base64 48)"),
+    // Comma-separated exact origins (scheme://host[:port]) of the web app(s) allowed to call this API.
+    ALLOWED_ORIGINS: z.string().optional(),
+    // Reverse proxies in front of the API. Too high lets clients spoof their IP and dodge rate limits;
+    // too low makes every client look like the proxy. 0 = none.
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
+    LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  })
+  .superRefine((env, ctx) => {
+    const production = env.NODE_ENV === "production";
+
+    if (production && env.JWT_SECRET.startsWith(PLACEHOLDER_SECRET_PREFIX)) {
+      ctx.addIssue({ code: "custom", path: ["JWT_SECRET"], message: "is the placeholder from .env.example; generate a real one" });
+    }
+
+    const raw = env.ALLOWED_ORIGINS?.trim();
+    if (production && !raw) {
+      ctx.addIssue({ code: "custom", path: ["ALLOWED_ORIGINS"], message: "is required in production" });
+    }
+    for (const origin of splitOrigins(raw)) {
+      const problem = originProblem(origin);
+      if (problem) {
+        ctx.addIssue({ code: "custom", path: ["ALLOWED_ORIGINS"], message: `"${origin}" ${problem}` });
+      } else if (production && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(origin).hostname)) {
+        ctx.addIssue({ code: "custom", path: ["ALLOWED_ORIGINS"], message: `"${origin}" is a local address; not allowed in production` });
+      }
+    }
+  })
+  .transform((env) => ({
+    ...env,
+    ALLOWED_ORIGINS: env.ALLOWED_ORIGINS?.trim() ? splitOrigins(env.ALLOWED_ORIGINS) : DEV_ORIGINS,
+  }));
 
 export type Env = z.infer<typeof EnvSchema>;
+
+function splitOrigins(raw: string | undefined): string[] {
+  return (raw ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** An origin is exactly scheme + host + optional port: no wildcard, no path, no trailing slash. */
+function originProblem(origin: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return "is not a valid URL";
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return "must use http or https";
+  if (url.origin !== origin) return "must be an origin only (no path or trailing slash)";
+  return null;
+}
 
 /** Parse and validate. Throws one readable error listing every problem at once. */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {

@@ -1,7 +1,9 @@
+import Link from "next/link";
+
 const STEPS = [
   { label: "Foundation", note: "Monorepo, database, seed", done: true },
-  { label: "Auth and roles", note: "Login, OWNER / STAFF per store", done: false },
-  { label: "Orders dashboard", note: "Search, filter, export CSV", done: false },
+  { label: "Auth and roles", note: "Login, OWNER / STAFF per store", done: true },
+  { label: "Orders dashboard", note: "Search, filter, export CSV", done: true },
 ];
 
 export default function Home() {
@@ -13,6 +15,17 @@ export default function Home() {
           Order operations for small online stores. This is a placeholder shell; the dashboard
           arrives in Step 3.
         </p>
+        <nav aria-label="Primary" className="mt-2 flex gap-4 text-sm font-medium">
+          <Link href="/login" className="underline underline-offset-4">
+            Log in
+          </Link>
+          <Link href="/stores" className="underline underline-offset-4">
+            Orders
+          </Link>
+          <Link href="/admin" className="underline underline-offset-4">
+            Admin
+          </Link>
+        </nav>
       </header>
 
       <section aria-labelledby="progress" className="flex flex-col gap-3">

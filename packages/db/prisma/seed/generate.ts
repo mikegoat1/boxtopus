@@ -1,4 +1,5 @@
 import { faker } from "@faker-js/faker";
+import { DEV_USER_PASSWORD_HASH } from "../../src/dev-credentials.js";
 import { OrderStatus, Role } from "../../src/generated/prisma/client.js";
 import type { Prisma } from "../../src/generated/prisma/client.js";
 
@@ -100,7 +101,7 @@ export function buildStatic(): StaticData {
   const users: Prisma.UserCreateManyInput[] = USER_DEFS.map((u) => {
     const id = nextId();
     userIds.set(u.key, id);
-    return { id, email: u.email, name: u.name, passwordHash: null, stripeCustomerId: u.stripe };
+    return { id, email: u.email, name: u.name, passwordHash: DEV_USER_PASSWORD_HASH, stripeCustomerId: u.stripe };
   });
 
   const stores: Prisma.StoreCreateManyInput[] = [];
