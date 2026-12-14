@@ -1,4 +1,4 @@
-export const DEFAULT_AFTER_LOGIN = "/admin";
+export const DEFAULT_AFTER_LOGIN = "/stores";
 
 /**
  * Validate the `?next=` value the login page redirects to after a successful login.
