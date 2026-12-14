@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { loadEnv } from "../src/env.js";
+
+const base = {
+  DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
+  JWT_SECRET: "a-perfectly-good-secret-of-more-than-32-bytes",
+};
+
+describe("loadEnv", () => {
+  it("accepts a minimal development environment and fills in safe defaults", () => {
+    const env = loadEnv({ ...base });
+    expect(env.NODE_ENV).toBe("development");
+    expect(env.API_PORT).toBe(4000);
+    expect(env.TRUST_PROXY_HOPS).toBe(0);
+    expect(env.LOG_LEVEL).toBe("info");
+    expect(env.ALLOWED_ORIGINS).toEqual(["http://localhost:3000"]); // development convenience only
+  });
+
+  it("parses a comma-separated origin allowlist and trims it", () => {
+    const env = loadEnv({ ...base, ALLOWED_ORIGINS: "https://app.example.com, http://localhost:3000" });
+    expect(env.ALLOWED_ORIGINS).toEqual(["https://app.example.com", "http://localhost:3000"]);
+  });
+
+  it("rejects wildcards, paths, and non-URLs in the origin allowlist", () => {
+    for (const bad of ["*", "https://app.example.com/path", "not a url", "https://app.example.com/", "ftp://x.test"]) {
+      expect(() => loadEnv({ ...base, ALLOWED_ORIGINS: bad }), bad).toThrow(/ALLOWED_ORIGINS/);
+    }
+  });
+
+  it("rejects a JWT secret shorter than 32 bytes", () => {
+    expect(() => loadEnv({ ...base, JWT_SECRET: "too-short" })).toThrow(/JWT_SECRET/);
+  });
+
+  it("validates the proxy hop count and log level", () => {
+    expect(loadEnv({ ...base, TRUST_PROXY_HOPS: "2" }).TRUST_PROXY_HOPS).toBe(2);
+    expect(() => loadEnv({ ...base, TRUST_PROXY_HOPS: "-1" })).toThrow(/TRUST_PROXY_HOPS/);
+    expect(() => loadEnv({ ...base, TRUST_PROXY_HOPS: "banana" })).toThrow(/TRUST_PROXY_HOPS/);
+    expect(() => loadEnv({ ...base, LOG_LEVEL: "shouting" })).toThrow(/LOG_LEVEL/);
+  });
+
+  describe("in production", () => {
+    const prod = { ...base, NODE_ENV: "production", ALLOWED_ORIGINS: "https://app.example.com" };
+
+    it("accepts a complete production configuration", () => {
+      expect(loadEnv(prod).NODE_ENV).toBe("production");
+    });
+
+    it("refuses the placeholder JWT secret that is committed in .env.example", () => {
+      expect(() => loadEnv({ ...prod, JWT_SECRET: "local-dev-only-secret-change-me-0123456789abcdef" })).toThrow(/JWT_SECRET/);
+    });
+
+    it("requires an explicit origin allowlist: no silent localhost default", () => {
+      const { ALLOWED_ORIGINS: _omit, ...withoutOrigins } = prod;
+      expect(() => loadEnv(withoutOrigins)).toThrow(/ALLOWED_ORIGINS/);
+    });
+
+    it("refuses localhost origins", () => {
+      expect(() => loadEnv({ ...prod, ALLOWED_ORIGINS: "http://localhost:3000" })).toThrow(/ALLOWED_ORIGINS/);
+    });
+  });
+});

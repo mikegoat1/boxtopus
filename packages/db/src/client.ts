@@ -9,6 +9,9 @@ export interface CreateClientOptions {
   idleTimeoutMillis?: number;
 }
 
+/** The database client type the API and its tests pass around. */
+export type Db = ReturnType<typeof createPrismaClient>;
+
 /**
  * Create ONE PrismaClient per process. The caller owns the lifecycle (call `$disconnect()` on shutdown)
  * and decides which URL to use, which keeps tests and the API in control of connections.

@@ -62,6 +62,8 @@ export async function verify(prisma: PrismaClient): Promise<boolean> {
   add("stores whose owner has no OWNER membership", 0, await n(prisma.$queryRaw`
     select count(*)::int as n from stores s
     where not exists (select 1 from store_members m where m.store_id = s.id and m.user_id = s.owner_id and m.role = 'OWNER')`));
+  add("seeded users without a password hash (they could not log in)", 0, await n(prisma.$queryRaw`
+    select count(*)::int as n from users where password_hash is null`));
   add("emails that are not lowercase (users + customers)", 0, await n(prisma.$queryRaw`
     select ((select count(*) from users where email <> lower(email)) +
             (select count(*) from customers where email <> lower(email)))::int as n`));

@@ -30,6 +30,8 @@ pnpm --filter @boxtopus/web dev    # http://localhost:3000
 
 The web app forwards `/api/*` to the API, so `http://localhost:3000/api/health/ready` also works.
 
+Open `http://localhost:3000/login` and sign in with a seeded user (see [Local logins](#local-logins)). `/admin` is the owners-only area: it redirects to the login page when you are signed out and tells STAFF it is for owners. Access is always decided by the API; the web app's `proxy.ts` only does a quick redirect when there is no cookie at all.
+
 ## Repository layout
 
 ```
@@ -50,12 +52,36 @@ docker-compose.yml   Postgres 18 (volume mounted at /var/lib/postgresql, as Post
 | `pnpm db:reset` | Drop everything, re-apply migrations, re-seed. Guarded |
 | `pnpm typecheck` / `pnpm build` | Typecheck / build every package |
 | `pnpm --filter @boxtopus/web lint` | Lint the web app |
+| `pnpm --filter @boxtopus/api test` | API tests against a real Postgres (`boxtopus_test`, created automatically) |
+| `pnpm --filter @boxtopus/web test` | Web unit tests |
+
+## API security at a glance
+
+- **Sessions:** a short-lived (15 minute) JWT in an `HttpOnly`, `SameSite=Lax` cookie; `__Host-` prefixed and `Secure` in production. Logout revokes it server-side (`users.token_version`).
+- **Passwords:** argon2id via Node's built-in `crypto.argon2` (19 MiB, 2 passes). Unknown emails cost the same time as wrong passwords.
+- **Tenancy:** the store always comes from `/stores/:storeId` plus a membership check; roles are read from the database on every request. A store you don't belong to looks exactly like one that doesn't exist (404).
+- **CSRF and CORS:** state-changing requests from a foreign `Origin` are rejected; CORS allows only `ALLOWED_ORIGINS`.
+- **Rate limits:** failed logins per IP and email, all logins per IP, and a general per-IP ceiling. Counters are in memory, so they are per API process.
+- **Logs:** JSON (pino) with a request id (also returned as `X-Request-Id`); cookies, authorization headers and passwords are redacted.
+- **Production refuses to boot** with the placeholder `JWT_SECRET`, without `ALLOWED_ORIGINS`, or with localhost origins. See `.env.example` for every setting.
+
+Tests run against a separate `boxtopus_test` database: `pnpm --filter @boxtopus/api test`.
 
 ## The seed
 
 `pnpm db:seed` truncates every table, then inserts 5 users, 3 stores, 10,000 customers, **50,000 orders** and about 104,000 items. It is deterministic (fixed faker seed and reference date): every run produces the same data, and it ends by checking its own invariants.
 
 Because it is destructive, it refuses to run unless **all** of these hold: `ALLOW_DESTRUCTIVE_SEED=1` is set (only in your local `.env`), the database name is `boxtopus` or `boxtopus_test`, `NODE_ENV` is not `production`, and every user in the database has an `@boxtopus.test` email. Never set `ALLOW_DESTRUCTIVE_SEED` on a host.
+
+### Local logins
+
+Every seeded user can log in with the password `boxtopus-local-dev`. This is public on purpose: those accounts only exist in a local dev database, because the seed refuses to run anywhere else.
+
+| Email | Role |
+|---|---|
+| `owner1@boxtopus.test` | OWNER of Tidepool Tees and Inkwell Supply |
+| `owner2@boxtopus.test` | OWNER of Coral Kitchen |
+| `staff.a@boxtopus.test` / `staff.b@boxtopus.test` / `staff.c@boxtopus.test` | STAFF of Tidepool Tees / Inkwell Supply / Coral Kitchen |
 
 ## Notes
 
