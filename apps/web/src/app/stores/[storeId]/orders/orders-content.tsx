@@ -84,10 +84,15 @@ export async function OrdersContent({
           <h1 className="text-2xl font-semibold tracking-tight">{name}: orders</h1>
           <p className="text-sm text-zinc-500">Times are shown in {timezone}.</p>
         </div>
-        {/* A plain link on purpose: next/link would try to prefetch a download. The browser sends the session cookie. */}
-        <a href={exportHref} download className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium dark:border-zinc-700">
-          Export CSV
-        </a>
+        <div className="flex items-center gap-2">
+          <Link href={`/stores/${encodeURIComponent(storeId)}/woo`} className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium dark:border-zinc-700">
+            WooCommerce sync
+          </Link>
+          {/* A plain link on purpose: next/link would try to prefetch a download. The browser sends the session cookie. */}
+          <a href={exportHref} download className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium dark:border-zinc-700">
+            Export CSV
+          </a>
+        </div>
       </header>
 
       <OrdersFilters storeId={storeId} values={values} />

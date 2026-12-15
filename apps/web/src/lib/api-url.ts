@@ -56,7 +56,8 @@ export function resolveApiUrl(env: ApiEnv, rootEnv: ApiEnv): string {
 export function readRootEnv(file: string = path.resolve(process.cwd(), "../../.env")): ApiEnv {
   let parsed: Record<string, string | undefined>;
   try {
-    parsed = parseEnv(readFileSync(file, "utf8"));
+    // Intentional runtime read of the repo-root .env (outside this app), so tell Turbopack not to trace the whole project.
+    parsed = parseEnv(readFileSync(/*turbopackIgnore: true*/ file, "utf8"));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
     throw error;
