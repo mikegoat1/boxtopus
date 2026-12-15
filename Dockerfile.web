@@ -1,0 +1,27 @@
+# Boxtopus web image. Build from the repo root:
+#   docker build -f Dockerfile.web --build-arg API_URL=https://your-api-host -t boxtopus-web .
+# API_URL is BAKED IN at build time: Next compiles the /api/* rewrite into the build, so changing the
+# API address means rebuilding the image. The browser never sees it; the web server forwards to it.
+FROM node:26-slim AS build
+RUN npm install -g pnpm@12.28.0
+WORKDIR /repo
+ARG API_URL
+ENV API_URL=${API_URL}
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
+COPY apps/web/package.json apps/web/
+RUN pnpm install --frozen-lockfile --filter @boxtopus/web...
+COPY apps/web apps/web
+RUN test -n "$API_URL" || (echo "build with --build-arg API_URL=https://..." && exit 1)
+RUN pnpm --filter @boxtopus/web build
+
+FROM node:26-slim AS run
+ENV NODE_ENV=production
+RUN npm install -g pnpm@12.28.0
+WORKDIR /repo
+COPY --from=build --chown=node:node /repo /repo
+USER node
+WORKDIR /repo/apps/web
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+CMD ["node", "node_modules/next/dist/bin/next", "start", "-H", "0.0.0.0"]
