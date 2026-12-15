@@ -34,6 +34,10 @@ async function StoresList() {
               <Link href="/admin" className="underline underline-offset-4">
                 Admin
               </Link>
+              {" · "}
+              <Link href="/billing" className="underline underline-offset-4">
+                Billing
+              </Link>
             </>
           ) : null}
         </p>
