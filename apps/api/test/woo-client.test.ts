@@ -47,7 +47,7 @@ describe("WooCommerce REST client", () => {
   });
 
   it("turns an HTTP error into a WooApiError that never contains the credentials", async () => {
-    const woo = await fake({ respond: (_req, res) => void res.writeHead(401, { "Content-Type": "application/json" }).end('{"code":"woocommerce_rest_cannot_view","message":"Sorry"}') ?? true });
+    const woo = await fake({ respond: (_req, res) => (res.writeHead(401, { "Content-Type": "application/json" }).end('{"code":"woocommerce_rest_cannot_view","message":"Sorry"}'), true) });
     const error = await client(woo.url).listOrders({ page: 1, perPage: 10 }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(WooApiError);
     expect((error as WooApiError).status).toBe(401);
@@ -56,15 +56,15 @@ describe("WooCommerce REST client", () => {
   });
 
   it("rejects a body that is not a JSON array", async () => {
-    const html = await fake({ respond: (_req, res) => void res.writeHead(200, { "Content-Type": "text/html" }).end("<html>maintenance</html>") ?? true });
+    const html = await fake({ respond: (_req, res) => (res.writeHead(200, { "Content-Type": "text/html" }).end("<html>maintenance</html>"), true) });
     await expect(client(html.url).listOrders({ page: 1, perPage: 10 })).rejects.toThrow(/not valid json|unexpected/i);
-    const obj = await fake({ respond: (_req, res) => void res.writeHead(200, { "Content-Type": "application/json" }).end('{"orders":[]}') ?? true });
+    const obj = await fake({ respond: (_req, res) => (res.writeHead(200, { "Content-Type": "application/json" }).end('{"orders":[]}'), true) });
     await expect(client(obj.url).listOrders({ page: 1, perPage: 10 })).rejects.toThrow(/array/i);
   });
 
   it("does not follow redirects (a shop must not be able to bounce us to an internal address)", async () => {
     const target = await fake();
-    const woo = await fake({ respond: (_req, res) => void res.writeHead(302, { Location: `${target.url}/wp-json/wc/v3/orders` }).end() ?? true });
+    const woo = await fake({ respond: (_req, res) => (res.writeHead(302, { Location: `${target.url}/wp-json/wc/v3/orders` }).end(), true) });
     await expect(client(woo.url).listOrders({ page: 1, perPage: 10 })).rejects.toThrow(/redirect/i);
     expect(target.requests).toHaveLength(0);
   });
@@ -75,7 +75,7 @@ describe("WooCommerce REST client", () => {
   });
 
   it("refuses an oversized response", async () => {
-    const woo = await fake({ respond: (_req, res) => void res.writeHead(200, { "Content-Type": "application/json", "Content-Length": String(50 * 1024 * 1024) }).end("[") ?? true });
+    const woo = await fake({ respond: (_req, res) => (res.writeHead(200, { "Content-Type": "application/json", "Content-Length": String(50 * 1024 * 1024) }).end("["), true) });
     await expect(client(woo.url).listOrders({ page: 1, perPage: 10 })).rejects.toThrow(/too large/i);
   });
 
