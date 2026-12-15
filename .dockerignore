@@ -1,0 +1,16 @@
+.git
+.github
+.claude
+docs
+node_modules
+**/node_modules
+**/dist
+**/.next
+**/coverage
+apps/e2e
+.env
+.env.*
+!.env.example
+**/*.tsbuildinfo
+**/playwright-report
+**/test-results

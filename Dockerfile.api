@@ -1,0 +1,33 @@
+# Boxtopus API image. Build from the repo root:  docker build -f Dockerfile.api -t boxtopus-api .
+# Host-neutral: runs anywhere that runs a container. Configuration is environment variables only (see .env.example).
+# Node must match .nvmrc (26).
+FROM node:26-slim AS build
+RUN npm install -g pnpm@12.28.0
+WORKDIR /repo
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
+COPY packages/db/package.json packages/db/
+COPY apps/api/package.json apps/api/
+RUN pnpm install --frozen-lockfile --filter @boxtopus/api...
+COPY packages/db packages/db
+COPY apps/api apps/api
+RUN pnpm --filter @boxtopus/db build && pnpm --filter @boxtopus/api build
+# A self-contained, production-only copy of the API and the packages it needs (no dev tools, no source tests).
+RUN pnpm --filter @boxtopus/api deploy --prod --legacy /out
+
+# One-shot migration job:  docker build -f Dockerfile.api --target migrate -t boxtopus-migrate .
+# Run it as the release step BEFORE the new API starts (DATABASE_URL must point at the target database).
+# It is a separate image so the API image never carries the Prisma CLI or schema-changing power.
+FROM build AS migrate
+WORKDIR /repo/packages/db
+CMD ["pnpm", "migrate:deploy"]
+
+FROM node:26-slim AS run
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build --chown=node:node /out /app
+USER node
+EXPOSE 4000
+# Liveness only: the platform should use /health/ready for traffic routing (it checks the database).
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.API_PORT||4000)+'/health/live').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+CMD ["node", "dist/index.js"]
