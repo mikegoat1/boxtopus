@@ -2,6 +2,7 @@ import express, { Router, type RequestHandler } from "express";
 import type { Db } from "@boxtopus/db";
 import { HttpError, notFound, unauthorized } from "../../http/errors.js";
 import { decryptSecret } from "./crypto.js";
+import { processEvent } from "./process.js";
 import { dedupeKey, verifySignature } from "./signature.js";
 
 /** Topics we act on. The topic header is NOT covered by the signature, so anything else is acknowledged and dropped. */
@@ -63,7 +64,15 @@ export function wooWebhookRouter(db: Db, secretsKey: Buffer, limiter: RequestHan
         data: [{ source: "WOOCOMMERCE", externalId, storeId, topic, payload: payload as never }],
         skipDuplicates: true,
       });
-      req.log.info({ source: "woocommerce", storeId, topic, duplicate: count === 0 }, "webhook received");
+
+      // Apply it now. The event is already durably stored, so whatever happens next is recoverable (replay or
+      // reconcile). We answer 200 even if processing fails: Woo has no retry, and it silently DISABLES a webhook after
+      // repeated failures, so a transient processing error must not count against the shop's webhook.
+      const event = await db.webhookEvent.findUnique({ where: { source_externalId: { source: "WOOCOMMERCE", externalId } }, select: { id: true } });
+      const result = event ? await processEvent(db, event.id) : { outcome: "missing" as const };
+      const log = { source: "woocommerce", storeId, topic, eventId: event?.id, duplicate: count === 0, outcome: result.outcome };
+      if (result.outcome === "failed") req.log.error({ ...log, error: result.error }, "webhook stored but processing failed");
+      else req.log.info(log, "webhook received");
       res.status(200).json({ ok: true, duplicate: count === 0 });
     },
   );

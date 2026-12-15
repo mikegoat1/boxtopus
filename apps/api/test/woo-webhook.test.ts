@@ -32,14 +32,14 @@ describe("POST /webhooks/woocommerce/:storeId", () => {
   }
   const rows = () => ctx.db.webhookEvent.findMany();
 
-  it("accepts a correctly signed delivery and records it for processing", async () => {
+  it("accepts a correctly signed delivery, records it, and applies it", async () => {
     const store = await storeWithSecret();
     const body = JSON.stringify(wooOrder());
     const res = await deliver(store.id, body);
     expect(res.status).toBe(200);
     const [row, ...others] = await rows();
     expect(others).toHaveLength(0);
-    expect(row).toMatchObject({ source: "WOOCOMMERCE", storeId: store.id, topic: "order.updated", status: "RECEIVED" });
+    expect(row).toMatchObject({ source: "WOOCOMMERCE", storeId: store.id, topic: "order.updated", status: "PROCESSED" });
     expect(row?.externalId).toMatch(new RegExp(`^${store.id}:[0-9a-f]{64}$`));
     expect(row?.payload).toMatchObject({ id: 727, status: "processing" });
   });
