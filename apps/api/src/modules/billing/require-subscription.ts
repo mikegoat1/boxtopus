@@ -5,7 +5,7 @@ import { getTenant } from "../../http/locals.js";
 import { accessFor, type Access } from "./access.js";
 
 /** The store OWNER's subscription, reduced to what access decisions need. null = the owner has none. */
-export async function loadOwnerAccess(db: Db, storeId: string): Promise<{ access: Access; status: string | null; currentPeriodEnd: Date | null; cancelsAt: Date | null }> {
+export async function loadOwnerAccess(db: Pick<Db, "store">, storeId: string): Promise<{ access: Access; status: string | null; currentPeriodEnd: Date | null; cancelsAt: Date | null }> {
   const store = await db.store.findUniqueOrThrow({
     where: { id: storeId },
     select: { owner: { select: { subscription: { select: { stripeStatus: true, currentPeriodEnd: true, cancelAt: true, cancelAtPeriodEnd: true } } } } },

@@ -5,6 +5,7 @@ import { createApp } from "../../src/app.js";
 import { createLogger } from "../../src/logger.js";
 import type { LimitRule, Limits } from "../../src/http/limits.js";
 import { buildAuthConfig, type AuthConfig, type NodeEnv } from "../../src/modules/auth/config.js";
+import type { Notifier } from "../../src/modules/notifications/notifier.js";
 import type { BillingDeps } from "../../src/modules/billing/stripe-api.js";
 import { TEST_JWT_SECRET, TEST_SECRETS_KEY } from "../test-env.js";
 import { assertTestDatabase, truncateAll, type TestDb } from "./db.js";
@@ -24,6 +25,8 @@ export interface TestAppOptions {
   wooAllowPrivateHosts?: boolean;
   /** Turns on the Stripe webhook route. Omit to test the "billing not configured" case. */
   billing?: BillingDeps;
+  /** Turns on the send-after-webhook kick-off. */
+  notifier?: Notifier;
   /** Collect every log line (as a JSON string) here. Without it, logging is silent. */
   logs?: string[];
 }
@@ -75,6 +78,7 @@ export function useTestApp(options: TestAppOptions = {}): TestContext {
       secretsKey: TEST_SECRETS_KEY,
       wooAllowPrivateHosts: options.wooAllowPrivateHosts ?? true,
       ...(options.billing ? { billing: options.billing } : {}),
+      ...(options.notifier ? { notifier: options.notifier } : {}),
       checkDb: async () => {
         await client.$queryRaw`SELECT 1`;
       },

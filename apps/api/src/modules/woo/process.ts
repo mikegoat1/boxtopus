@@ -1,4 +1,5 @@
 import { Prisma, type Db } from "@boxtopus/db";
+import { enqueueShipped } from "../notifications/enqueue.js";
 import { parseWooOrder, type MappedCustomer } from "./mapper.js";
 
 /**
@@ -57,13 +58,26 @@ export async function processEvent(db: Db, eventId: string): Promise<ProcessOutc
 
       const existing = await tx.order.findUnique({
         where: { storeId_externalId: { storeId: event.store_id, externalId: parsed.order.externalId } },
-        select: { externalUpdatedAt: true },
+        select: { externalUpdatedAt: true, status: true },
       });
       // >= not >: Woo timestamps have one-second resolution, so two genuine updates can share one.
       if (existing?.externalUpdatedAt && parsed.order.externalUpdatedAt < existing.externalUpdatedAt) return skip("stale: a newer version is already stored");
 
       const customerId = await syncCustomer(tx, event.store_id, parsed.customer);
-      await writeOrder(tx, event.store_id, customerId, parsed);
+      // A shipment is news only when WE SEE the order move to SHIPPED. An order that is already SHIPPED the first time
+      // it appears (first sync, backfill) is history and never produces a customer email.
+      const nowShipped = parsed.order.status === "SHIPPED";
+      const becameShipped = nowShipped && existing?.status !== "SHIPPED";
+      const orderId = await writeOrder(tx, event.store_id, customerId, parsed, nowShipped ? (becameShipped ? parsed.order.externalUpdatedAt : undefined) : null);
+      if (becameShipped) {
+        await enqueueShipped(tx, {
+          storeId: event.store_id,
+          orderId,
+          observedTransition: existing !== null,
+          shippedAt: parsed.order.externalUpdatedAt,
+          billingEmail: parsed.order.billingEmail,
+        });
+      }
 
       await tx.webhookEvent.update({ where: { id: eventId }, data: { status: "PROCESSED", lastError: null, processedAt: new Date() } });
       return { outcome: "processed" };
@@ -76,7 +90,14 @@ export async function processEvent(db: Db, eventId: string): Promise<ProcessOutc
   }
 }
 
-async function writeOrder(tx: Tx, storeId: string, customerId: string | null, parsed: Exclude<ReturnType<typeof parseWooOrder>, { ignored: string }>) {
+/** `shippedAt`: a date when the order just became SHIPPED, null when it is not shipped, undefined to leave it as it is. */
+async function writeOrder(
+  tx: Tx,
+  storeId: string,
+  customerId: string | null,
+  parsed: Exclude<ReturnType<typeof parseWooOrder>, { ignored: string }>,
+  shippedAt: Date | null | undefined,
+): Promise<string> {
   const o = parsed.order;
   const fields = {
     customerId,
@@ -94,6 +115,7 @@ async function writeOrder(tx: Tx, storeId: string, customerId: string | null, pa
     shippingAddress: (o.shippingAddress ?? Prisma.DbNull) as Prisma.InputJsonValue,
     placedAt: o.placedAt,
     externalUpdatedAt: o.externalUpdatedAt,
+    shippedAt,
   };
   const order = await tx.order.upsert({
     where: { storeId_externalId: { storeId, externalId: o.externalId } },
@@ -112,6 +134,7 @@ async function writeOrder(tx: Tx, storeId: string, customerId: string | null, pa
       update: rest,
     });
   }
+  return order.id;
 }
 
 const CUSTOMER_SYNC_ATTEMPTS = 3;

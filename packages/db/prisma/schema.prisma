@@ -52,6 +52,18 @@ enum OrderStatus {
 // Stripe owns that vocabulary, and an unknown new value must degrade gracefully, not 500 for 3 days of retries.
 // Derive access in code: hasAccess = ["active", "trialing"].includes(status); unknown => no access + log.
 
+enum NotificationKind {
+  ORDER_SHIPPED
+}
+
+/// PENDING -> SENDING (claimed by a dispatcher) -> SENT. SKIPPED is final: we decided at enqueue time not to send.
+enum NotificationStatus {
+  PENDING
+  SENDING
+  SENT
+  SKIPPED
+}
+
 enum WebhookSource {
   WOOCOMMERCE
   STRIPE
@@ -119,6 +131,7 @@ model Store {
   customers     Customer[]
   orders        Order[]
   webhookEvents WebhookEvent[]
+  notifications Notification[]
 
   @@index([ownerId], map: "stores_owner_id_idx")
   @@map("stores")
@@ -205,6 +218,7 @@ model Order {
   store    Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
   customer Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
   items    OrderItem[]
+  notifications Notification[]
 
   @@unique([storeId, externalId])
   // Redundant with the PK on purpose: it is the target of the composite FK from order_items.
@@ -296,4 +310,32 @@ model WebhookEvent {
   @@unique([source, externalId])
   @@index([status, receivedAt], map: "webhook_events_status_received_idx")
   @@map("webhook_events")
+}
+
+/// Outbox for customer notifications. A row is written in the SAME transaction as the order change that caused it,
+/// so a rolled-back write never sends and a committed one is never lost. A dispatcher sends from here.
+model Notification {
+  id         String             @id @default(uuid(7)) @db.Uuid
+  storeId    String             @map("store_id") @db.Uuid
+  orderId    String             @map("order_id") @db.Uuid
+  kind       NotificationKind
+  status     NotificationStatus @default(PENDING)
+  /// Why a row is SKIPPED (no_subscription, no_recipient). Never contains customer data.
+  skipReason String?            @map("skip_reason")
+  attempts   Int                @default(0)
+  /// Short, safe description of the last failed send (never the recipient address).
+  lastError  String?            @map("last_error")
+  /// Set when a dispatcher takes the row. A SENDING row older than the lease is taken again.
+  claimedAt  DateTime?          @map("claimed_at") @db.Timestamptz(3)
+  sentAt     DateTime?          @map("sent_at") @db.Timestamptz(3)
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  store Store @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  /// One notification of a kind per order, ever: a repeated or replayed event cannot enqueue a second.
+  @@unique([orderId, kind])
+  @@index([status, createdAt], map: "notifications_status_created_idx")
+  @@map("notifications")
 }

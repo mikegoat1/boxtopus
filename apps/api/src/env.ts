@@ -45,6 +45,18 @@ const EnvSchema = z
     // Where the web app lives (an origin, no path). Stripe sends owners back here after checkout or the billing portal.
     // Defaults to the first ALLOWED_ORIGINS entry.
     APP_BASE_URL: z.string().optional(),
+    // Customer email (the "your order shipped" message) goes through Resend. Set BOTH to turn it on. NOTIFY_FROM must be an
+    // address on a domain verified in Resend, e.g. "Boxtopus <orders@yourdomain.com>". With neither set, development prints
+    // the email to the console, and production sends nothing and keeps the notifications queued until it is configured.
+    RESEND_API_KEY: z.string().regex(/^re_\S+$/, "must be a Resend API key (re_...)").optional(),
+    NOTIFY_FROM: z
+      .string()
+      .max(200)
+      .refine(
+        (v) => /^[^\r\n<>@\s]+@[^\r\n<>@\s]+$/.test(v) || /^[^\r\n<>]*<[^\r\n<>@\s]+@[^\r\n<>@\s]+>$/.test(v),
+        'must be an address or "Name <address>", on one line',
+      )
+      .optional(),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   })
   .superRefine((env, ctx) => {
@@ -56,6 +68,10 @@ const EnvSchema = z
 
     if (production && Buffer.from(env.SECRETS_ENCRYPTION_KEY, "base64").toString("utf8").startsWith(PLACEHOLDER_SECRET_PREFIX)) {
       ctx.addIssue({ code: "custom", path: ["SECRETS_ENCRYPTION_KEY"], message: "is the placeholder from .env.example; generate a real one" });
+    }
+
+    if (Boolean(env.RESEND_API_KEY) !== Boolean(env.NOTIFY_FROM)) {
+      ctx.addIssue({ code: "custom", path: ["NOTIFY_FROM"], message: "RESEND_API_KEY and NOTIFY_FROM must be set together" });
     }
 
     const stripeSet = [env.STRIPE_SECRET_KEY, env.STRIPE_WEBHOOK_SECRET, env.STRIPE_PRICE_ID].filter(Boolean).length;

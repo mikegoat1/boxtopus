@@ -86,6 +86,25 @@ describe("loadEnv: WOO_SYNC_INTERVAL_MINUTES", () => {
     for (const bad of ["-1", "abc", "2000", "1.5"]) expect(() => loadEnv({ ...withKey, WOO_SYNC_INTERVAL_MINUTES: bad }), bad).toThrow(/WOO_SYNC_INTERVAL_MINUTES/);
   });
 
+  describe("customer email (Resend)", () => {
+    const resend = { RESEND_API_KEY: "re_abc123", NOTIFY_FROM: "Boxtopus <orders@example.com>" };
+
+    it("is off by default and accepts both together", () => {
+      expect(loadEnv({ ...base }).RESEND_API_KEY).toBeUndefined();
+      expect(loadEnv({ ...base, ...resend }).NOTIFY_FROM).toBe("Boxtopus <orders@example.com>");
+      expect(loadEnv({ ...base, ...resend, NOTIFY_FROM: "orders@example.com" }).NOTIFY_FROM).toBe("orders@example.com");
+    });
+
+    it("needs both or neither, and rejects malformed values", () => {
+      expect(() => loadEnv({ ...base, RESEND_API_KEY: "re_abc123" })).toThrow(/set together/);
+      expect(() => loadEnv({ ...base, NOTIFY_FROM: "orders@example.com" })).toThrow(/set together/);
+      expect(() => loadEnv({ ...base, ...resend, RESEND_API_KEY: "sk_abc" })).toThrow(/RESEND_API_KEY/);
+      for (const bad of ["no-at-sign", "a@b.test\nBcc: x@y.test", "Name <not an address>"]) {
+        expect(() => loadEnv({ ...base, ...resend, NOTIFY_FROM: bad }), bad).toThrow(/NOTIFY_FROM/);
+      }
+    });
+  });
+
   describe("Stripe billing", () => {
     const stripe = { STRIPE_SECRET_KEY: "sk_test_abc123", STRIPE_WEBHOOK_SECRET: "whsec_abc123", STRIPE_PRICE_ID: "price_abc123" };
 
