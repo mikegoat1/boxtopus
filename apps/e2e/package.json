@@ -1,0 +1,16 @@
+{
+  "name": "@boxtopus/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser end-to-end tests (Playwright). Needs the database seeded and Docker running; starts the API and web app itself.",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12",
+    "typescript": "6.0.3"
+  }
+}
