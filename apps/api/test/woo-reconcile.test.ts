@@ -121,6 +121,31 @@ describe("reconcileStore: catching up with WooCommerce through its REST API", ()
     expect(await orderCount(storeA.id)).toBe(250);
   });
 
+  it("keeps moving forward when the overlap window alone holds more orders than the page budget (bulk imports)", async () => {
+    const { storeA } = await createWorld(ctx.db);
+    const at = (iso: string, i: number, id: number) => {
+      const modified = new Date(new Date(`${iso}Z`).getTime() + i * 1000).toISOString().slice(0, 19);
+      return { ...wooOrder({ id, number: String(id), date_modified_gmt: modified, customer_id: 0, billing: { first_name: "", last_name: "", email: "" } }), date_modified_gmt: modified };
+    };
+    // 150 orders inside the 5-minute overlap before the saved time (11:56:00..), then 120 genuinely newer ones.
+    const inWindow = Array.from({ length: 150 }, (_, i) => at("2026-12-14T11:56:00", i, 2000 + i));
+    const newer = Array.from({ length: 120 }, (_, i) => at("2026-12-14T12:00:30", i, 3000 + i));
+    const woo = await fake([...inWindow, ...newer] as never);
+    await connect(storeA.id, woo.url);
+    await ctx.db.store.update({ where: { id: storeA.id }, data: { lastSyncedAt: NOON } });
+
+    // A budget of ONE page that matters: the two pages that only re-read the overlap must not use it up.
+    const first = await reconcileStore(deps(new Date("2026-12-14T13:00:00.000Z")), storeA.id, { maxPages: 1 });
+    expect(first.done).toBe(false);
+    const saved = (await store(storeA.id)).lastSyncedAt!;
+    expect(saved.getTime()).toBeGreaterThan(NOON.getTime()); // moved FORWARD past the saved time, never stuck or backwards
+    expect(await orderCount(storeA.id)).toBeGreaterThan(150); // got into the genuinely new orders
+
+    // and repeated runs finish the job
+    for (let i = 0; i < 5; i++) if ((await reconcileStore(deps(new Date("2026-12-14T13:00:00.000Z")), storeA.id, { maxPages: 1 })).done) break;
+    expect(await orderCount(storeA.id)).toBe(270);
+  });
+
   it("refuses a store that has no REST credentials yet", async () => {
     const { storeA } = await createWorld(ctx.db);
     await expect(reconcileStore(deps(), storeA.id)).rejects.toMatchObject({ status: 400, code: "woo_not_configured" });

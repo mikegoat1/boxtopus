@@ -48,6 +48,6 @@ So every `WOO_SYNC_INTERVAL_MINUTES` (default 15, `0` turns it off) the API pull
 
 ## Limits worth knowing
 
-- Reconcile reads 2,000 orders per run (20 pages of 100); a large first import continues over several runs, or press Sync now repeatedly.
+- Reconcile reads about 2,000 new orders per run (20 pages of 100); a large first import continues over several runs, or press Sync now repeatedly. Pages that only re-read the 5-minute overlap do not use that budget (otherwise a bulk import, with thousands of orders modified within minutes of each other, would stall the sync), and one run never reads more than 200 pages. The saved sync time only ever moves forward.
 - The "sync already running" guard is per API process. Two API instances could overlap; that is safe (everything is idempotent) but wasteful.
 - `order.deleted` is recorded and skipped: Boxtopus keeps its copy of a deleted order.

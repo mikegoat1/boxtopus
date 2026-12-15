@@ -13,6 +13,8 @@ import { dedupeKey } from "./signature.js";
  */
 const PER_PAGE = 100;
 const DEFAULT_MAX_PAGES = 20; // 2,000 orders per run keeps a request short; the next run continues from the saved time
+/** Pages that only re-read the overlap are free (see below), so bound the total or a pathological shop could loop for ever. */
+const HARD_MAX_PAGES = 200;
 /** Re-read a little before the saved time: older Woo versions lack a tie-break on equal modified times, and it is harmless (dedupe). */
 const OVERLAP_MS = 5 * 60_000;
 
@@ -68,9 +70,16 @@ async function run(deps: SyncDeps, storeId: string, maxPages: number): Promise<R
   const result: ReconcileResult = { fetched: 0, processed: 0, skipped: 0, failed: 0, pages: 0, done: false };
   let lastModified: Date | undefined;
 
-  for (let page = 1; page <= maxPages; page++) {
+  // The page budget counts only pages that reach orders NEWER than the saved time. Pages that merely re-read the
+  // overlap window are free: otherwise a shop with more than a budget's worth of orders modified inside the overlap
+  // (a bulk import) would re-read the same first pages on every run and never move forward.
+  const previous = store.lastSyncedAt;
+  let charged = 0;
+
+  for (let page = 1; page <= HARD_MAX_PAGES; page++) {
     const { orders, totalPages } = await client.listOrders({ modifiedAfter: since, page, perPage: PER_PAGE });
     result.pages++;
+    let newest: Date | undefined;
 
     for (const order of orders) {
       result.fetched++;
@@ -85,20 +94,23 @@ async function run(deps: SyncDeps, storeId: string, maxPages: number): Promise<R
       else result.failed++;
 
       const modified = (order as { date_modified_gmt?: unknown }).date_modified_gmt;
-      if (typeof modified === "string") lastModified = new Date(`${modified}Z`);
+      if (typeof modified === "string") newest = lastModified = new Date(`${modified}Z`);
     }
 
     if (page >= totalPages || orders.length === 0) {
       result.done = true;
       break;
     }
+    if (!previous || (newest && newest > previous)) charged++;
+    if (charged >= maxPages) break;
   }
 
   // Advance the saved time only when nothing failed, so a failed order is fetched again rather than skipped forever.
   // When cut short by the page limit, advance only as far as the last order handled, not to "now".
   if (result.failed === 0) {
     const syncedUpTo = result.done ? startedAt : lastModified;
-    if (syncedUpTo) await db.store.update({ where: { id: storeId }, data: { lastSyncedAt: syncedUpTo } });
+    // Never move the saved time backwards: a cut-short run that only re-read the overlap must not undo earlier progress.
+    if (syncedUpTo && (!previous || syncedUpTo > previous)) await db.store.update({ where: { id: storeId }, data: { lastSyncedAt: syncedUpTo } });
   }
   return result;
 }
