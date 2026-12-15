@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { describeWebhookHealth, formatAgo, summarizeSync } from "./woo-status";
+
+const NOW = new Date("2026-12-14T12:00:00.000Z");
+const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString();
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
+
+describe("formatAgo", () => {
+  it("speaks in the unit a person would", () => {
+    expect(formatAgo(ago(20_000), NOW)).toBe("just now");
+    expect(formatAgo(ago(1 * MIN), NOW)).toBe("1 minute ago");
+    expect(formatAgo(ago(5 * MIN), NOW)).toBe("5 minutes ago");
+    expect(formatAgo(ago(1 * HOUR), NOW)).toBe("1 hour ago");
+    expect(formatAgo(ago(7 * HOUR + 30 * MIN), NOW)).toBe("7 hours ago");
+    expect(formatAgo(ago(1 * DAY), NOW)).toBe("1 day ago");
+    expect(formatAgo(ago(12 * DAY), NOW)).toBe("12 days ago");
+  });
+  it("treats a future time (clock skew) as just now rather than a negative duration", () => {
+    expect(formatAgo(new Date(NOW.getTime() + 5 * MIN).toISOString(), NOW)).toBe("just now");
+  });
+  it("does not throw on garbage", () => {
+    expect(formatAgo("not a date", NOW)).toBe("unknown");
+  });
+});
+
+describe("describeWebhookHealth", () => {
+  it("is 'not connected' until a webhook secret is saved", () => {
+    expect(describeWebhookHealth({ configured: false, lastReceivedAt: null }, NOW)).toMatchObject({ level: "info", title: "Webhook not connected" });
+  });
+
+  it("waits quietly for the first delivery once connected", () => {
+    expect(describeWebhookHealth({ configured: true, lastReceivedAt: null }, NOW)).toMatchObject({ level: "info", title: "Waiting for the first webhook" });
+  });
+
+  it("is healthy when a webhook arrived within a day", () => {
+    const health = describeWebhookHealth({ configured: true, lastReceivedAt: ago(5 * MIN) }, NOW);
+    expect(health).toMatchObject({ level: "ok", title: "Receiving webhooks" });
+    expect(health.detail).toContain("5 minutes ago");
+  });
+
+  it("warns after a day of silence, and says why that matters (Woo disables webhooks silently)", () => {
+    const health = describeWebhookHealth({ configured: true, lastReceivedAt: ago(30 * HOUR) }, NOW);
+    expect(health.level).toBe("warn");
+    expect(health.detail).toMatch(/quiet|disabled/i);
+    expect(health.detail).toContain("1 day ago");
+  });
+
+  it("tells a member who cannot sync to ask the owner, instead of pointing at a button they do not have", () => {
+    const owner = describeWebhookHealth({ configured: true, lastReceivedAt: ago(30 * HOUR) }, NOW, { canSync: true });
+    const staff = describeWebhookHealth({ configured: true, lastReceivedAt: ago(30 * HOUR) }, NOW, { canSync: false });
+    expect(owner.detail).toContain("Sync now");
+    expect(staff.detail).not.toContain("Sync now");
+    expect(staff.detail).toMatch(/ask the store owner/i);
+  });
+
+  it("the boundary: just under a day is fine, just over warns", () => {
+    expect(describeWebhookHealth({ configured: true, lastReceivedAt: ago(DAY - MIN) }, NOW).level).toBe("ok");
+    expect(describeWebhookHealth({ configured: true, lastReceivedAt: ago(DAY + MIN) }, NOW).level).toBe("warn");
+  });
+});
+
+describe("summarizeSync", () => {
+  it("reports a reconcile result in plain words", () => {
+    expect(summarizeSync("reconcile", { fetched: 250, processed: 248, skipped: 1, failed: 1, pages: 3, done: true })).toBe("Checked 250 orders: 248 applied, 1 skipped, 1 failed.");
+    expect(summarizeSync("reconcile", { fetched: 100, processed: 100, skipped: 0, failed: 0, pages: 1, done: false })).toBe("Checked 100 orders: 100 applied. There are more: run it again to continue.");
+    expect(summarizeSync("reconcile", { fetched: 0, processed: 0, skipped: 0, failed: 0, pages: 1, done: true })).toBe("Already up to date.");
+  });
+  it("reports a replay result", () => {
+    expect(summarizeSync("replay", { attempted: 3, processed: 2, skipped: 0, failed: 1, busy: 0, gaveUp: 0 })).toBe("Retried 3 events: 2 applied, 1 still failing.");
+    expect(summarizeSync("replay", { attempted: 0, processed: 0, skipped: 0, failed: 0, busy: 0, gaveUp: 0 })).toBe("Nothing to retry.");
+    expect(summarizeSync("replay", { attempted: 0, processed: 0, skipped: 0, failed: 0, busy: 0, gaveUp: 2 })).toBe("Nothing to retry. 2 events have failed too many times and need a look.");
+  });
+});

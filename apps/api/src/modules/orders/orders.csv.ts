@@ -1,3 +1,4 @@
+import { fractionDigits } from "../../money.js";
 import type { Position } from "./cursor.js";
 import type { OrderPage, OrderRow } from "./orders.repo.js";
 
@@ -44,21 +45,6 @@ export function csvText(value: string | null): string {
 /** One cell we generated ourselves (a timestamp, an enum, an amount): no formula guard, so "-12.34" stays a number. */
 export function csvRaw(value: string): string {
   return quoteIfNeeded(value);
-}
-
-const digitsCache = new Map<string, number>();
-
-function fractionDigits(currency: string): number {
-  let digits = digitsCache.get(currency);
-  if (digits === undefined) {
-    try {
-      digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
-    } catch {
-      digits = 2; // not a valid ISO 4217 code: assume cents
-    }
-    digitsCache.set(currency, digits);
-  }
-  return digits;
 }
 
 /** Exact decimal text from an integer count of minor units (cents). Integer arithmetic only: no floats, no rounding. */

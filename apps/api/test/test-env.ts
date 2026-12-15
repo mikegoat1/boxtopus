@@ -29,3 +29,6 @@ export function devDatabaseUrl(): string {
 
 /** A fixed secret for tests only (at least 32 bytes). Never used outside the test process. */
 export const TEST_JWT_SECRET = "test-only-secret-0123456789-abcdefghijklmnop";
+
+/** A fixed 32-byte key for tests only: encrypts Woo secrets inside the test process. */
+export const TEST_SECRETS_KEY = Buffer.from("test-only-secrets-key-0123456789");

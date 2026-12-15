@@ -4,6 +4,7 @@ import { loadEnv } from "../src/env.js";
 const base = {
   DATABASE_URL: "postgresql://user:pass@localhost:5432/db",
   JWT_SECRET: "a-perfectly-good-secret-of-more-than-32-bytes",
+  SECRETS_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
 };
 
 describe("loadEnv", () => {
@@ -57,5 +58,31 @@ describe("loadEnv", () => {
     it("refuses localhost origins", () => {
       expect(() => loadEnv({ ...prod, ALLOWED_ORIGINS: "http://localhost:3000" })).toThrow(/ALLOWED_ORIGINS/);
     });
+  });
+});
+
+describe("loadEnv: SECRETS_ENCRYPTION_KEY", () => {
+  const { SECRETS_ENCRYPTION_KEY: _unused, ...withBase } = base; // base minus the key under test
+  const goodKey = Buffer.alloc(32, 7).toString("base64");
+
+  it("is required and must be exactly 32 bytes of base64", () => {
+    expect(() => loadEnv({ ...withBase })).toThrow(/SECRETS_ENCRYPTION_KEY/);
+    expect(() => loadEnv({ ...withBase, SECRETS_ENCRYPTION_KEY: "short" })).toThrow(/SECRETS_ENCRYPTION_KEY/);
+    expect(loadEnv({ ...withBase, SECRETS_ENCRYPTION_KEY: goodKey }).SECRETS_ENCRYPTION_KEY).toBe(goodKey);
+  });
+
+  it("refuses the placeholder from .env.example in production", () => {
+    const placeholder = Buffer.from("local-dev-only-key-0123456789abc").toString("base64");
+    expect(loadEnv({ ...withBase, SECRETS_ENCRYPTION_KEY: placeholder }).SECRETS_ENCRYPTION_KEY).toBe(placeholder); // fine in dev
+    expect(() => loadEnv({ ...withBase, NODE_ENV: "production", ALLOWED_ORIGINS: "https://app.example.com", SECRETS_ENCRYPTION_KEY: placeholder })).toThrow(/placeholder/);
+  });
+});
+
+describe("loadEnv: WOO_SYNC_INTERVAL_MINUTES", () => {
+  const withKey = { ...base };
+  it("defaults to 15, accepts 0 (off), and rejects nonsense", () => {
+    expect(loadEnv({ ...withKey }).WOO_SYNC_INTERVAL_MINUTES).toBe(15);
+    expect(loadEnv({ ...withKey, WOO_SYNC_INTERVAL_MINUTES: "0" }).WOO_SYNC_INTERVAL_MINUTES).toBe(0);
+    for (const bad of ["-1", "abc", "2000", "1.5"]) expect(() => loadEnv({ ...withKey, WOO_SYNC_INTERVAL_MINUTES: bad }), bad).toThrow(/WOO_SYNC_INTERVAL_MINUTES/);
   });
 });

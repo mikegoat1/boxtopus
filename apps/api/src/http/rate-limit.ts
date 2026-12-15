@@ -9,6 +9,8 @@ export interface Limiters {
   loginPerIp: RequestHandler;
   /** Needs the validated body, so mount it AFTER validate() on the login route. */
   loginPerEmail: RequestHandler;
+  /** Mount on a route with a :storeId param. */
+  webhooks: RequestHandler;
 }
 
 function build(rule: LimitRule, extra: Partial<Parameters<typeof rateLimit>[0]> = {}): RequestHandler {
@@ -32,6 +34,10 @@ export function createLimiters(limits: Limits): Limiters {
   return {
     general: build(limits.general),
     loginPerIp: build(limits.loginPerIp),
+    // Per IP + store, so one noisy store cannot use up another store's budget.
+    webhooks: build(limits.webhooks, {
+      keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? "", 56)}|${String(req.params["storeId"] ?? "")}`,
+    }),
     loginPerEmail: build(limits.loginPerEmail, {
       // Only FAILED attempts count, so a legitimate user logging in repeatedly is never locked out.
       skipSuccessfulRequests: true,

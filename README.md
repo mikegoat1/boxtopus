@@ -79,6 +79,13 @@ After signing in, `/stores` lists your stores and `/stores/<id>/orders` shows th
 
 Indexes were added after measuring: see [docs/performance.md](docs/performance.md) for the before/after numbers. Not built yet: order detail page and write-back to WooCommerce.
 
+## WooCommerce sync
+
+Each store can be connected to a WooCommerce shop: orders arrive by webhook as they happen, and a background job (plus a **Sync now** button) catches up on anything a webhook missed. The store owner sets it up from the **WooCommerce sync** page; see [docs/woocommerce.md](docs/woocommerce.md) for the setup steps, how recovery works, and what has not been verified against a real shop yet.
+
+- Needs `SECRETS_ENCRYPTION_KEY` in `.env` (32 bytes, base64; `.env.example` has a dev-only placeholder that production refuses). `WOO_SYNC_INTERVAL_MINUTES` controls the background job (default 15, `0` = off).
+- API: `GET/PUT /stores/:storeId/woo` (status / connection), `POST /stores/:storeId/woo/reconcile` and `/woo/replay` (owner only), and the inbound `POST /webhooks/woocommerce/:storeId`.
+
 ## The seed
 
 `pnpm db:seed` truncates every table, then inserts 5 users, 3 stores, 10,000 customers, **50,000 orders** and about 104,000 items. It is deterministic (fixed faker seed and reference date): every run produces the same data, and it ends by checking its own invariants.

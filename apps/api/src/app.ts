@@ -12,6 +12,9 @@ import { corsMiddleware, originCheck } from "./http/security.js";
 import { healthRouter, type HealthDeps } from "./modules/health/health.routes.js";
 import { ordersRouter } from "./modules/orders/orders.routes.js";
 import { storesRouter } from "./modules/stores/stores.routes.js";
+import { wooConnectionRouter } from "./modules/woo/connection.routes.js";
+import { wooSyncRouter } from "./modules/woo/sync.routes.js";
+import { wooWebhookRouter } from "./modules/woo/webhook.routes.js";
 
 /** Everything the app needs from the outside. Injected, so tests can pass fakes and never call listen(). */
 export interface AppDeps extends HealthDeps {
@@ -23,6 +26,10 @@ export interface AppDeps extends HealthDeps {
   /** How many reverse proxies sit in front of the API (0 = none). Wrong values let clients spoof their IP. */
   trustProxyHops: number;
   limits: Limits;
+  /** Decrypts the per-store Woo secrets (32 bytes). */
+  secretsKey: Buffer;
+  /** Let the Woo client call private addresses: development and tests only. Production must be false. */
+  wooAllowPrivateHosts: boolean;
 }
 
 /**
@@ -32,11 +39,12 @@ export interface AppDeps extends HealthDeps {
  *   1. request logging: every request gets an id first, so every later failure can be traced
  *   2. security headers (helmet)
  *   3. health probes: from the platform, so exempt from CORS, the origin check and rate limits
+ *   3b. webhook receivers: server-to-server, authenticated by signature over the RAW body (express.raw inside the
+ *       router, so it must come before express.json), so no CORS, Origin check or cookie logic applies
  *   4. CORS (answers browser preflights), then the Origin check (CSRF defense for cookie sessions)
  *   5. the general rate limit
- *   6. [Step 5] webhook routers with express.raw(), BEFORE express.json(): signatures cover the exact bytes
- *   7. express.json(), then the feature routers
- *   8. 404 handler, then the error handler (always last)
+ *   6. express.json(), then the feature routers
+ *   7. 404 handler, then the error handler (always last)
  */
 export function createApp(deps: AppDeps): Express {
   const app = express();
@@ -48,6 +56,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(requestLogging(deps.logger));
   app.use(helmet());
   app.use(healthRouter(deps));
+  app.use(wooWebhookRouter(deps.db, deps.secretsKey, limiters.webhooks));
 
   app.use(corsMiddleware(deps.allowedOrigins));
   app.use(originCheck(deps.allowedOrigins));
@@ -58,6 +67,8 @@ export function createApp(deps: AppDeps): Express {
   app.use(authRouter(deps.db, deps.config, limiters));
   app.use(storesRouter(deps.db, deps.config));
   app.use(ordersRouter(deps.db, deps.config));
+  app.use(wooConnectionRouter(deps.db, deps.config, deps.secretsKey, deps.wooAllowPrivateHosts));
+  app.use(wooSyncRouter(deps.db, deps.config, deps.secretsKey, deps.wooAllowPrivateHosts));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
