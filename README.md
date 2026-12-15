@@ -84,6 +84,11 @@ Indexes were added after measuring: see [docs/performance.md](docs/performance.m
 Each store can be connected to a WooCommerce shop: orders arrive by webhook as they happen, and a background job (plus a **Sync now** button) catches up on anything a webhook missed. The store owner sets it up from the **WooCommerce sync** page; see [docs/woocommerce.md](docs/woocommerce.md) for the setup steps, how recovery works, and what has not been verified against a real shop yet.
 
 - Needs `SECRETS_ENCRYPTION_KEY` in `.env` (32 bytes, base64; `.env.example` has a dev-only placeholder that production refuses). `WOO_SYNC_INTERVAL_MINUTES` controls the background job (default 15, `0` = off).
+
+### Stripe billing (in progress, Step 6)
+- `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in `.env` turn on `POST /webhooks/stripe` (set both or neither; test keys are refused in production). Without them the route does not exist.
+- Point a Stripe webhook endpoint at `/webhooks/stripe` for `customer.subscription.created`, `.updated`, `.deleted` and `checkout.session.completed`. Each event is signature-checked over the raw body, stored once, and then the subscription is re-fetched from Stripe and saved under a per-owner lock, so out-of-order and duplicate events converge on Stripe's current state. A failed event answers 5xx so Stripe retries it.
+- Checkout, the customer portal, and feature gating are the next checkpoints.
 - API: `GET/PUT /stores/:storeId/woo` (status / connection), `POST /stores/:storeId/woo/reconcile` and `/woo/replay` (owner only), and the inbound `POST /webhooks/woocommerce/:storeId`.
 
 ## The seed

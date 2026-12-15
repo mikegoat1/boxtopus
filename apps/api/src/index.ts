@@ -4,6 +4,7 @@ import { loadEnv } from "./env.js";
 import { DEFAULT_LIMITS } from "./http/limits.js";
 import { createLogger } from "./logger.js";
 import { buildAuthConfig } from "./modules/auth/config.js";
+import { createStripeGateway } from "./modules/billing/stripe-api.js";
 import { parseEncryptionKey } from "./modules/woo/crypto.js";
 import { startWooScheduler } from "./modules/woo/scheduler.js";
 
@@ -26,6 +27,9 @@ function main(): void {
     limits: DEFAULT_LIMITS,
     secretsKey: parseEncryptionKey(env.SECRETS_ENCRYPTION_KEY),
     wooAllowPrivateHosts: env.NODE_ENV !== "production",
+    ...(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET
+      ? { billing: { stripe: createStripeGateway({ secretKey: env.STRIPE_SECRET_KEY, webhookSecret: env.STRIPE_WEBHOOK_SECRET }) } }
+      : {}),
     checkDb: async () => {
       await db.$queryRaw`SELECT 1`;
     },

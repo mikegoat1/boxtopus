@@ -85,4 +85,29 @@ describe("loadEnv: WOO_SYNC_INTERVAL_MINUTES", () => {
     expect(loadEnv({ ...withKey, WOO_SYNC_INTERVAL_MINUTES: "0" }).WOO_SYNC_INTERVAL_MINUTES).toBe(0);
     for (const bad of ["-1", "abc", "2000", "1.5"]) expect(() => loadEnv({ ...withKey, WOO_SYNC_INTERVAL_MINUTES: bad }), bad).toThrow(/WOO_SYNC_INTERVAL_MINUTES/);
   });
+
+  describe("Stripe billing", () => {
+    it("is off by default", () => {
+      const env = loadEnv({ ...base });
+      expect(env.STRIPE_SECRET_KEY).toBeUndefined();
+    });
+
+    it("accepts both values together", () => {
+      const env = loadEnv({ ...base, STRIPE_SECRET_KEY: "sk_test_abc123", STRIPE_WEBHOOK_SECRET: "whsec_abc123" });
+      expect(env.STRIPE_SECRET_KEY).toBe("sk_test_abc123");
+    });
+
+    it("rejects only one of the two, and malformed values", () => {
+      expect(() => loadEnv({ ...base, STRIPE_SECRET_KEY: "sk_test_abc123" })).toThrow(/set together/);
+      expect(() => loadEnv({ ...base, STRIPE_WEBHOOK_SECRET: "whsec_abc123" })).toThrow(/set together/);
+      expect(() => loadEnv({ ...base, STRIPE_SECRET_KEY: "pk_test_abc", STRIPE_WEBHOOK_SECRET: "whsec_abc" })).toThrow(/STRIPE_SECRET_KEY/);
+      expect(() => loadEnv({ ...base, STRIPE_SECRET_KEY: "sk_test_abc", STRIPE_WEBHOOK_SECRET: "nope" })).toThrow(/STRIPE_WEBHOOK_SECRET/);
+    });
+
+    it("refuses a test-mode key in production", () => {
+      const prod = { ...base, NODE_ENV: "production", ALLOWED_ORIGINS: "https://app.example.com", JWT_SECRET: "x".repeat(40), SECRETS_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64") };
+      expect(() => loadEnv({ ...prod, STRIPE_SECRET_KEY: "sk_test_abc", STRIPE_WEBHOOK_SECRET: "whsec_abc" })).toThrow(/test-mode key/);
+      expect(loadEnv({ ...prod, STRIPE_SECRET_KEY: "sk_live_abc", STRIPE_WEBHOOK_SECRET: "whsec_abc" }).STRIPE_SECRET_KEY).toBe("sk_live_abc");
+    });
+  });
 });
