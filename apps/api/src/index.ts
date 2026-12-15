@@ -16,7 +16,7 @@ const NOTIFICATION_SWEEP_MS = 60_000;
 
 function main(): void {
   const env = loadEnv();
-  const logger = createLogger(env.LOG_LEVEL);
+  const logger = createLogger(env.LOG_LEVEL, undefined, env.LOG_FORMAT);
 
   // ONE database client per process. This API is the only process that holds DATABASE_URL.
   const db = createPrismaClient(env.DATABASE_URL, { max: env.DB_POOL_MAX });

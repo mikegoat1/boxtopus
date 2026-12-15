@@ -67,6 +67,8 @@ const EnvSchema = z
     AWS_BEARER_TOKEN_BEDROCK: z.string().min(10).optional(),
     AWS_REGION: z.string().regex(/^[a-z]{2}(-[a-z]+)+-\d{1,2}$/, "must be an AWS region such as us-east-1").optional(),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+    // "gcp" writes Google Cloud Logging's field names (severity, message) so Cloud Run shows levels correctly.
+    LOG_FORMAT: z.enum(["json", "gcp"]).default("json"),
   })
   .superRefine((env, ctx) => {
     const production = env.NODE_ENV === "production";

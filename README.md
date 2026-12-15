@@ -4,7 +4,7 @@ Order-operations dashboard for small online stores: WooCommerce sync, search/fil
 
 ![The orders page filtered to On hold, with the Export CSV button](docs/images/orders-filtered.png)
 
-**Status (2026-12-15):** built and tested locally: auth and tenant isolation, the orders dashboard with CSV export, WooCommerce sync, Stripe subscriptions and the shipped-order email, the AI assistant, tests with coverage floors and CI, and Docker images. **Not done:** deployment to a real host (Dockerfiles exist, host config and monitoring do not), and nothing has been run against real Stripe, Resend, Anthropic, Bedrock or a real WooCommerce shop. Texting (Twilio) was dropped from scope; shipping notices are email only. See [docs/CHANGELOG.md](docs/CHANGELOG.md).
+**Status (2026-12-15):** built and tested locally: auth and tenant isolation, the orders dashboard with CSV export, WooCommerce sync, Stripe subscriptions and the shipped-order email, the AI assistant, tests with coverage floors and CI, and Docker images. **Not done:** an actual deployment (Dockerfiles and a Cloud Run + Neon deploy script and runbook exist, but nothing has been deployed), and nothing has been run against real Stripe, Resend, Anthropic, Bedrock or a real WooCommerce shop. Texting (Twilio) was dropped from scope; shipping notices are email only. See [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ## How it fits together
 
@@ -130,6 +130,7 @@ Host-neutral images, built from the repo root. Nothing here is tied to a hosting
 - `Dockerfile.api`: the API (Node 26, runs as the non-root `node` user, `/health/live` healthcheck). `--target migrate` builds a separate one-shot image that runs `prisma migrate deploy`; run it as the release step before the new API starts, so the API image never carries the Prisma CLI.
 - `Dockerfile.web`: the Next.js app. `API_URL` is a **build argument** because Next compiles the `/api/*` rewrite into the build: `docker build -f Dockerfile.web --build-arg API_URL=https://api.example.com -t boxtopus-web .`. Changing the API address means rebuilding this image.
 - Configuration is environment variables only (see `.env.example`). With `NODE_ENV=production` the API refuses to start on placeholder secrets, a missing `ALLOWED_ORIGINS`, local-address origins, test-mode Stripe keys or the mock AI provider.
+- **A cheap demo deployment (Google Cloud Run + Neon, about $0)** is written up in [docs/deploy-cloud-run.md](docs/deploy-cloud-run.md), with a script that is a dry run unless you pass `--apply` (`deploy/cloud-run/deploy.sh`). It has not been run against real Google Cloud or Neon yet. Set `LOG_FORMAT=gcp` to get Cloud Logging's field names.
 - Run one API instance for now: the AI rate limiter is in memory, and the Woo and notification background jobs would otherwise run once per instance (the database claims make that safe, just wasteful).
 - Checked locally on 2026-12-15: both images build; the API refuses placeholder secrets, then reports `/health/ready` OK against the local Postgres; the web image serves `/login` and proxies `/api/*` to the API container; the migrate image reports "No pending migrations" on the test database. Not verified: any real host, TLS, or a deploy.
 

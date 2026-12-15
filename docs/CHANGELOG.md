@@ -3,7 +3,12 @@
 Newest first. Each step shipped as one pull request and can be undone with `git revert -m 1 <merge commit>` (find it with
 `git log --merges --oneline`). Database migrations have no automatic down step: see "Rolling back a migration" below.
 
-## Step 10: docs (this change)
+## Step 9, part 2: Cloud Run + Neon deploy script, runbook and log format
+`deploy/cloud-run/deploy.sh` (dry run unless `--apply`; tested against a fake `gcloud` only), two Cloud Build configs,
+[deploy-cloud-run.md](deploy-cloud-run.md), and `LOG_FORMAT=gcp` so Cloud Logging shows severity and message. Not run against
+real Google Cloud or Neon. Migration: none.
+
+## Step 10: docs (PR #11)
 README rewritten (status, architecture diagram, screenshots), this change log, [CSV export rollback](csv-export-rollback.md),
 [personal data note](data-protection.md), `DB_POOL_MAX` added to `.env.example`. No code or schema change.
 
