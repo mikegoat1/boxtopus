@@ -85,6 +85,9 @@ export async function OrdersContent({
           <p className="text-sm text-zinc-500">Times are shown in {timezone}.</p>
         </div>
         <div className="flex items-center gap-2">
+          <Link href={`/stores/${encodeURIComponent(storeId)}/assistant`} className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium dark:border-zinc-700">
+            Assistant
+          </Link>
           <Link href={`/stores/${encodeURIComponent(storeId)}/woo`} className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium dark:border-zinc-700">
             WooCommerce sync
           </Link>
