@@ -98,6 +98,14 @@ Each store can be connected to a WooCommerce shop: orders arrive by webhook as t
   - `SHIPPED` only comes from a WooCommerce status named `shipped` (a common custom status, not a Woo default). Shops that only use `completed` never trigger it. `shipped_at` is set from the same transition.
   - `RESEND_API_KEY` and `NOTIFY_FROM` (an address on a domain verified in Resend) turn on real sending; set both or neither. With neither, development prints the email to the console, and production sends nothing and keeps the notifications queued (never marked sent), so adding the keys later delivers them.
 
+### AI assistant (Step 7)
+A paid feature (the store owner's subscription, like the shipped notifier) that helps staff; it never acts on its own.
+- `POST /stores/:storeId/ai/daily-summary` (optional `{ "date": "YYYY-MM-DD" }`, default today in the store's timezone) writes a short summary from that day's **aggregate** numbers only (orders, revenue, orders by status). No customer names or emails go to the model.
+- `POST /stores/:storeId/ai/draft-reply` (`{ orderId, message }`) drafts a reply to a shopper's message about one order. The model sees the order number, status, dates, total, item names and the customer's first name, never the email address. The response says `requiresApproval: true`: it is a **draft** shown on the **Assistant** page (linked from Orders) for staff to read, edit and copy. There is no send route.
+- **Tenant safety:** the store always comes from the signed-in session and URL, never from the request body or the model, and each prompt is built only from queries that include that store's id. The shopper's message is the one piece of outside text: it goes in a fenced `<shopper_message>` block (any copy of the tag inside it is removed), is never put in the system prompt, and the system prompt tells the model it is data, not instructions. Tests capture the exact prompts with a mock provider and assert no other store's data appears.
+- **Providers:** `AI_PROVIDER` = `mock` (development and tests, refused in production), `anthropic` (Messages API) or `bedrock` (Converse API with a Bedrock API key); see `.env.example`. Unset, the routes do not exist. Model failures answer 502 `ai_unavailable` with no vendor detail; a store is limited to 20 AI calls a minute (in memory, per process).
+- Not verified against the real vendors yet: the Anthropic and Bedrock calls follow their documented HTTP shapes and are tested with fake responses only. The Anthropic adapter sends `anthropic-version: 2023-06-01` (configurable in code).
+
 ## The seed
 
 `pnpm db:seed` truncates every table, then inserts 5 users, 3 stores, 10,000 customers, **50,000 orders** and about 104,000 items. It is deterministic (fixed faker seed and reference date): every run produces the same data, and it ends by checking its own invariants.

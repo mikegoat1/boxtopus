@@ -57,6 +57,15 @@ const EnvSchema = z
         'must be an address or "Name <address>", on one line',
       )
       .optional(),
+    // The AI assistant (daily summary, reply drafts) is optional: with AI_PROVIDER unset its routes do not exist.
+    //   mock       canned answers, development and tests only (refused in production)
+    //   anthropic  needs ANTHROPIC_API_KEY; AI_MODEL defaults to claude-sonnet-5-5
+    //   bedrock    needs AWS_BEARER_TOKEN_BEDROCK (a Bedrock API key), AWS_REGION and AI_MODEL (a model or inference-profile id)
+    AI_PROVIDER: z.enum(["mock", "anthropic", "bedrock"]).optional(),
+    ANTHROPIC_API_KEY: z.string().regex(/^sk-ant-\S+$/, "must be an Anthropic API key (sk-ant-...)").optional(),
+    AI_MODEL: z.string().min(3).max(200).regex(/^\S+$/, "must not contain spaces").optional(),
+    AWS_BEARER_TOKEN_BEDROCK: z.string().min(10).optional(),
+    AWS_REGION: z.string().regex(/^[a-z]{2}(-[a-z]+)+-\d{1,2}$/, "must be an AWS region such as us-east-1").optional(),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   })
   .superRefine((env, ctx) => {
@@ -72,6 +81,18 @@ const EnvSchema = z
 
     if (Boolean(env.RESEND_API_KEY) !== Boolean(env.NOTIFY_FROM)) {
       ctx.addIssue({ code: "custom", path: ["NOTIFY_FROM"], message: "RESEND_API_KEY and NOTIFY_FROM must be set together" });
+    }
+
+    if (env.AI_PROVIDER === "anthropic" && !env.ANTHROPIC_API_KEY) {
+      ctx.addIssue({ code: "custom", path: ["ANTHROPIC_API_KEY"], message: "is required when AI_PROVIDER=anthropic" });
+    }
+    if (env.AI_PROVIDER === "bedrock") {
+      for (const key of ["AWS_BEARER_TOKEN_BEDROCK", "AWS_REGION", "AI_MODEL"] as const) {
+        if (!env[key]) ctx.addIssue({ code: "custom", path: [key], message: "is required when AI_PROVIDER=bedrock" });
+      }
+    }
+    if (production && env.AI_PROVIDER === "mock") {
+      ctx.addIssue({ code: "custom", path: ["AI_PROVIDER"], message: "mock is for development and tests; not allowed in production" });
     }
 
     const stripeSet = [env.STRIPE_SECRET_KEY, env.STRIPE_WEBHOOK_SECRET, env.STRIPE_PRICE_ID].filter(Boolean).length;

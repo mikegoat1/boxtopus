@@ -86,6 +86,36 @@ describe("loadEnv: WOO_SYNC_INTERVAL_MINUTES", () => {
     for (const bad of ["-1", "abc", "2000", "1.5"]) expect(() => loadEnv({ ...withKey, WOO_SYNC_INTERVAL_MINUTES: bad }), bad).toThrow(/WOO_SYNC_INTERVAL_MINUTES/);
   });
 
+  describe("AI assistant", () => {
+    const prod = { ...base, NODE_ENV: "production", ALLOWED_ORIGINS: "https://app.example.com", JWT_SECRET: "x".repeat(40), SECRETS_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64") };
+
+    it("is off by default", () => {
+      expect(loadEnv({ ...base }).AI_PROVIDER).toBeUndefined();
+    });
+
+    it("anthropic needs its key; the model is optional", () => {
+      expect(() => loadEnv({ ...base, AI_PROVIDER: "anthropic" })).toThrow(/ANTHROPIC_API_KEY/);
+      expect(loadEnv({ ...base, AI_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "sk-ant-abc" }).AI_PROVIDER).toBe("anthropic");
+      expect(() => loadEnv({ ...base, AI_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "nope" })).toThrow(/ANTHROPIC_API_KEY/);
+    });
+
+    it("bedrock needs the API key, a region and a model", () => {
+      const bedrock = { AI_PROVIDER: "bedrock", AWS_BEARER_TOKEN_BEDROCK: "bedrock-api-key-1234", AWS_REGION: "us-east-1", AI_MODEL: "us.anthropic.claude-test:0" };
+      expect(loadEnv({ ...base, ...bedrock }).AWS_REGION).toBe("us-east-1");
+      for (const missing of ["AWS_BEARER_TOKEN_BEDROCK", "AWS_REGION", "AI_MODEL"]) {
+        const partial = Object.fromEntries(Object.entries(bedrock).filter(([k]) => k !== missing));
+        expect(() => loadEnv({ ...base, ...partial }), missing).toThrow(new RegExp(missing));
+      }
+      expect(() => loadEnv({ ...base, ...bedrock, AWS_REGION: "evil.test/x" })).toThrow(/AWS_REGION/);
+    });
+
+    it("refuses an unknown provider, and the mock in production", () => {
+      expect(() => loadEnv({ ...base, AI_PROVIDER: "openai" })).toThrow(/AI_PROVIDER/);
+      expect(loadEnv({ ...base, AI_PROVIDER: "mock" }).AI_PROVIDER).toBe("mock");
+      expect(() => loadEnv({ ...prod, AI_PROVIDER: "mock" })).toThrow(/not allowed in production/);
+    });
+  });
+
   describe("customer email (Resend)", () => {
     const resend = { RESEND_API_KEY: "re_abc123", NOTIFY_FROM: "Boxtopus <orders@example.com>" };
 
