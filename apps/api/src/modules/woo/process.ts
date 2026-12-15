@@ -45,6 +45,12 @@ export async function processEvent(db: Db, eventId: string): Promise<ProcessOutc
       const parsed = parseWooOrder(event.payload);
       if ("ignored" in parsed) return skip(parsed.ignored);
 
+      // Serialize events for the SAME order. Without this, two events both pass the stale check below before either
+      // commits, then the last writer wins and an older payload can overwrite a newer one. The transaction-level
+      // advisory lock is released automatically at commit or rollback, and (always taken after the event-row lock,
+      // which is NOWAIT) it cannot deadlock. A hash collision only adds waiting, never a wrong result.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`woo-order:${event.store_id}:${parsed.order.externalId}`}, 0))`;
+
       const existing = await tx.order.findUnique({
         where: { storeId_externalId: { storeId: event.store_id, externalId: parsed.order.externalId } },
         select: { externalUpdatedAt: true },
@@ -104,12 +110,33 @@ async function writeOrder(tx: Tx, storeId: string, customerId: string | null, pa
   }
 }
 
+const CUSTOMER_SYNC_ATTEMPTS = 3;
+
+/**
+ * Race-safe customer sync. Two events for the same new customer can run at once; both see "not found" and both try
+ * to create, and the loser gets a unique violation, which in Postgres aborts the surrounding transaction. There are
+ * three such points (the create, the email-taken check then create, and the email change), so rather than patch
+ * each, the WHOLE sync runs inside a nested transaction (a savepoint). A unique violation rolls back only that
+ * savepoint, the outer transaction stays usable, and a retry re-reads and now finds the winner's committed row.
+ * The matching rules are untouched and the database constraints stay the source of truth. Keep the isolation level at
+ * READ COMMITTED: a higher level could hide the winner's row from the retry.
+ */
+async function syncCustomer(tx: Tx, storeId: string, c: MappedCustomer | null): Promise<string | null> {
+  if (!c) return null;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await tx.$transaction((inner) => syncCustomerOnce(inner as Tx, storeId, c));
+    } catch (error) {
+      if ((error as { code?: unknown }).code !== "P2002" || attempt >= CUSTOMER_SYNC_ATTEMPTS) throw error;
+    }
+  }
+}
+
 /**
  * Match order: Woo customer id, then email. Never steal an email-matched record that belongs to a DIFFERENT Woo
  * customer, and never change a customer's email to one another customer holds (both would violate the unique key).
  */
-async function syncCustomer(tx: Tx, storeId: string, c: MappedCustomer | null): Promise<string | null> {
-  if (!c) return null;
+async function syncCustomerOnce(tx: Tx, storeId: string, c: MappedCustomer): Promise<string> {
 
   let existing = c.externalId ? await tx.customer.findUnique({ where: { storeId_externalId: { storeId, externalId: c.externalId } } }) : null;
   if (!existing && c.email) {
