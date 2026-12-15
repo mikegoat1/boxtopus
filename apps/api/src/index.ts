@@ -24,6 +24,7 @@ function main(): void {
     trustProxyHops: env.TRUST_PROXY_HOPS,
     limits: DEFAULT_LIMITS,
     secretsKey: parseEncryptionKey(env.SECRETS_ENCRYPTION_KEY),
+    wooAllowPrivateHosts: env.NODE_ENV !== "production",
     checkDb: async () => {
       await db.$queryRaw`SELECT 1`;
     },

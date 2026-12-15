@@ -19,6 +19,8 @@ export interface TestAppOptions {
   limits?: { general?: LimitRule; loginPerIp?: LimitRule; loginPerEmail?: LimitRule; webhooks?: LimitRule };
   allowedOrigins?: readonly string[];
   trustProxyHops?: number;
+  /** Let the Woo client call loopback/private addresses (the fake Woo server lives on 127.0.0.1). Default true; production is always false. */
+  wooAllowPrivateHosts?: boolean;
   /** Collect every log line (as a JSON string) here. Without it, logging is silent. */
   logs?: string[];
 }
@@ -68,6 +70,7 @@ export function useTestApp(options: TestAppOptions = {}): TestContext {
       trustProxyHops: options.trustProxyHops ?? 0,
       limits,
       secretsKey: TEST_SECRETS_KEY,
+      wooAllowPrivateHosts: options.wooAllowPrivateHosts ?? true,
       checkDb: async () => {
         await client.$queryRaw`SELECT 1`;
       },
