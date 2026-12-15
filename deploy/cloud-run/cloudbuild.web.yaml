@@ -1,0 +1,7 @@
+# Builds the web image. API_URL is baked in at build time (Next compiles the /api/* rewrite into the build), so this
+# runs only after the API's address is known. The address is public information, not a secret.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "Dockerfile.web", "--build-arg", "API_URL=${_API_URL}", "-t", "${_IMAGE_WEB}", "."]
+images:
+  - "${_IMAGE_WEB}"

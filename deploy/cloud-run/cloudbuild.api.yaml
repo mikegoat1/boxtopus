@@ -1,0 +1,10 @@
+# Builds the API image and the one-shot migration image in Cloud Build (so the result is linux/amd64 whatever Mac you
+# use). Run by deploy.sh; substitutions come from it. Nothing secret goes in here.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "Dockerfile.api", "-t", "${_IMAGE_API}", "."]
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "Dockerfile.api", "--target", "migrate", "-t", "${_IMAGE_MIGRATE}", "."]
+images:
+  - "${_IMAGE_API}"
+  - "${_IMAGE_MIGRATE}"
