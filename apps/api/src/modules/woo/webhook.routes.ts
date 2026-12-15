@@ -16,7 +16,7 @@ const CREATION_PING = /^webhook_id=\d+$/;
  * Inbound WooCommerce webhooks. Server to server: the signature over the RAW body is the only authentication, and
  * the store comes from the URL, never from the payload. Must be mounted before express.json().
  */
-export function wooWebhookRouter(db: Db, secretsKey: Buffer, limiter: RequestHandler): Router {
+export function wooWebhookRouter(db: Db, secretsKey: Buffer, limiter: RequestHandler, onOrderProcessed?: () => void): Router {
   const router = Router();
 
   router.post(
@@ -74,6 +74,8 @@ export function wooWebhookRouter(db: Db, secretsKey: Buffer, limiter: RequestHan
       if (result.outcome === "failed") req.log.error({ ...log, error: result.error }, "webhook stored but processing failed");
       else req.log.info(log, "webhook received");
       res.status(200).json({ ok: true, duplicate: count === 0 });
+      // After the answer is sent, so Woo never waits on it. A failure here is recoverable: the sweep sends what is queued.
+      if (result.outcome === "processed") onOrderProcessed?.();
     },
   );
 
