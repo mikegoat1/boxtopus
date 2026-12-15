@@ -1,8 +1,27 @@
 # Boxtopus
 
-Order-operations dashboard for small online stores: WooCommerce sync, search/filter/export, Stripe subscriptions, Twilio shipping texts, and an AI assistant for daily summaries and reply drafts.
+Order-operations dashboard for small online stores: WooCommerce sync, search/filter/CSV export, Stripe subscriptions, "your order shipped" emails, and an AI assistant for daily summaries and reply drafts. Several stores, each with owners and staff, share one database and are kept apart by the API.
 
-**Status:** Step 1 (foundation) is built: monorepo, Postgres schema, a deterministic 50,000-order seed, an API skeleton, and a web placeholder. Auth, the orders dashboard and the integrations come in later steps.
+![The orders page filtered to On hold, with the Export CSV button](docs/images/orders-filtered.png)
+
+**Status (2026-12-15):** built and tested locally: auth and tenant isolation, the orders dashboard with CSV export, WooCommerce sync, Stripe subscriptions and the shipped-order email, the AI assistant, tests with coverage floors and CI, and Docker images. **Not done:** deployment to a real host (Dockerfiles exist, host config and monitoring do not), and nothing has been run against real Stripe, Resend, Anthropic, Bedrock or a real WooCommerce shop. Texting (Twilio) was dropped from scope; shipping notices are email only. See [docs/CHANGELOG.md](docs/CHANGELOG.md).
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  B[Browser] -->|pages| W[Next.js web app]
+  W -->|"/api/* forwarded"| A[Express API]
+  Woo[WooCommerce shop] -->|order webhooks| A
+  Stripe -->|subscription webhooks| A
+  A -->|reconcile / pull| Woo
+  A -->|only process with DATABASE_URL| D[(Postgres 18)]
+  A -->|"shipped emails"| R[Resend]
+  A -->|"summaries and reply drafts"| M[Anthropic or Bedrock]
+  A -->|checkout and portal| Stripe
+```
+
+The web app never touches the database: every read and write goes through the API, which checks the session and the store membership on each request. Orders reach the database from WooCommerce by webhook, and a background job (plus a **Sync now** button) catches anything a webhook missed.
 
 ## Prerequisites
 
