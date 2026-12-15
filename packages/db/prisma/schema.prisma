@@ -106,6 +106,9 @@ model Store {
   timezone    String        @default("UTC")
   /// Per-store WooCommerce webhook signing secret, ENCRYPTED (key from env). Never logged, never returned by the API. Set in Step 5.
   wooWebhookSecretEnc String? @map("woo_webhook_secret_enc")
+  /// WooCommerce REST API consumer key and secret, ENCRYPTED the same way. Used by the reconcile job (Step 5).
+  wooConsumerKeyEnc    String? @map("woo_consumer_key_enc")
+  wooConsumerSecretEnc String? @map("woo_consumer_secret_enc")
   /// Last successful Woo reconcile/sync (Step 5 reconcile job uses modified_after = this).
   lastSyncedAt DateTime? @map("last_synced_at") @db.Timestamptz(3)
   createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
