@@ -16,6 +16,10 @@
     "db:seed": "pnpm --filter @boxtopus/db seed",
     "db:reset": "pnpm --filter @boxtopus/db guard && pnpm --filter @boxtopus/db migrate:reset && pnpm db:generate && pnpm db:seed",
     "build": "pnpm -r build",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "test": "pnpm -r --if-present test",
+    "test:coverage": "pnpm -r --if-present test:coverage",
+    "test:e2e": "pnpm --filter @boxtopus/e2e test:e2e"
   }
 }

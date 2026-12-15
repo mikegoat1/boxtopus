@@ -106,6 +106,11 @@ A paid feature (the store owner's subscription, like the shipped notifier) that 
 - **Providers:** `AI_PROVIDER` = `mock` (development and tests, refused in production), `anthropic` (Messages API) or `bedrock` (Converse API with a Bedrock API key); see `.env.example`. Unset, the routes do not exist. Model failures answer 502 `ai_unavailable` with no vendor detail; a store is limited to 20 AI calls a minute (in memory, per process).
 - Not verified against the real vendors yet: the Anthropic and Bedrock calls follow their documented HTTP shapes and are tested with fake responses only. The Anthropic adapter sends `anthropic-version: 2023-06-01` (configurable in code).
 
+## Tests and CI
+- `pnpm test` runs the API tests (real Postgres, needs `pnpm db:up`) and the web unit tests. `pnpm test:coverage` adds a coverage report and fails if coverage drops below the floors in each `vitest.config.ts` (set just under the 2026-12-15 baseline: API 92% statements / 86% branches, web lib 83%). `pnpm lint` and `pnpm typecheck` cover every package.
+- `pnpm test:e2e` runs one Playwright flow in a real browser (sign in, filter the orders, export the CSV, and a signed-out request is refused). It needs the database seeded (`pnpm db:seed`) and starts the API and web app itself (or reuses ones you already run). Locally it drives your installed Chrome; set nothing else.
+- `.github/workflows/ci.yml` runs on every pull request and push to `main`: Postgres 18 service, install with the frozen lockfile, migrations, typecheck, lint, all tests with coverage (including the tenant-isolation and AI prompt leak tests), build, seed, then the browser test. A failed browser run uploads its report.
+
 ## The seed
 
 `pnpm db:seed` truncates every table, then inserts 5 users, 3 stores, 10,000 customers, **50,000 orders** and about 104,000 items. It is deterministic (fixed faker seed and reference date): every run produces the same data, and it ends by checking its own invariants.

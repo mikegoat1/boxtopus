@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: boxtopus
+          POSTGRES_PASSWORD: change_me_local_only
+          POSTGRES_DB: boxtopus
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U boxtopus -d boxtopus"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # pnpm's version comes from "packageManager" in package.json; Node's from .nvmrc.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # The template's values match the service above and are for local use only; nothing here is a real secret.
+      - name: Create .env from the template
+        run: cp .env.example .env
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - name: Apply migrations
+        run: pnpm --filter @boxtopus/db migrate:deploy
+
+      - run: pnpm typecheck
+      - run: pnpm lint
+
+      # Includes the tenant-isolation and AI prompt leak tests: a leak fails the build.
+      - name: API and web tests with coverage
+        run: pnpm test:coverage
+
+      - run: pnpm build
+
+      - name: Seed the database for the browser test
+        run: pnpm db:seed
+        env:
+          ALLOW_DESTRUCTIVE_SEED: "1"
+
+      - name: Install the test browser
+        run: pnpm --filter @boxtopus/e2e exec playwright install --with-deps chromium
+
+      - name: Browser test (sign in, filter, export)
+        run: pnpm test:e2e
+
+      - name: Keep the browser report when it fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/e2e/playwright-report
+          if-no-files-found: ignore
