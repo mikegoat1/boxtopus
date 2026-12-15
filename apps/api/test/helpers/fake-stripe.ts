@@ -23,7 +23,7 @@ export function stripeSubscription(overrides: Record<string, unknown> = {}) {
 }
 
 import Stripe from "stripe";
-import { createStripeGateway, type StripeGateway } from "../../src/modules/billing/stripe-api.js";
+import { createStripeGateway, type BillingDeps, type StripeGateway } from "../../src/modules/billing/stripe-api.js";
 
 export const TEST_STRIPE_SECRET_KEY = "sk_test_fake_key_for_unit_tests";
 export const TEST_STRIPE_WEBHOOK_SECRET = "whsec_test_secret_for_unit_tests";
@@ -45,11 +45,37 @@ export function stripeEvent(type: string, object: Record<string, unknown>, overr
   };
 }
 
+export const TEST_PRICE_ID = "price_test_123";
+export const TEST_RETURN_BASE_URL = "http://localhost:3000";
+
+type CreateCustomer = StripeGateway["createCustomer"];
+type CreateCheckoutSession = StripeGateway["createCheckoutSession"];
+type CreatePortalSession = StripeGateway["createPortalSession"];
+
+const unexpected = (name: string) => async (): Promise<never> => {
+  throw new Error(`unexpected call to stripe.${name} in this test`);
+};
+
 /**
- * The REAL signature check (stripe-node's constructEvent) with only the network call replaced.
+ * The REAL signature check (stripe-node's constructEvent) with only the network calls replaced.
  * `retrieve` receives the subscription id and returns what Stripe's API would return right now.
+ * The customer/checkout/portal calls throw unless a test provides them, so a test never calls Stripe by accident.
  */
-export function fakeStripeGateway(retrieve: (id: string) => Promise<unknown>, options: { livemode?: boolean } = {}): StripeGateway {
+export function fakeStripeGateway(
+  retrieve: (id: string) => Promise<unknown>,
+  options: { livemode?: boolean; createCustomer?: CreateCustomer; createCheckoutSession?: CreateCheckoutSession; createPortalSession?: CreatePortalSession } = {},
+): StripeGateway {
   const real = createStripeGateway({ secretKey: TEST_STRIPE_SECRET_KEY, webhookSecret: TEST_STRIPE_WEBHOOK_SECRET });
-  return { ...real, livemode: options.livemode ?? false, retrieveSubscription: retrieve };
+  return {
+    ...real,
+    livemode: options.livemode ?? false,
+    retrieveSubscription: retrieve,
+    createCustomer: options.createCustomer ?? unexpected("createCustomer"),
+    createCheckoutSession: options.createCheckoutSession ?? unexpected("createCheckoutSession"),
+    createPortalSession: options.createPortalSession ?? unexpected("createPortalSession"),
+  };
+}
+
+export function testBilling(stripe: StripeGateway): BillingDeps {
+  return { stripe, priceId: TEST_PRICE_ID, returnBaseUrl: TEST_RETURN_BASE_URL };
 }

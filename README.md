@@ -86,9 +86,10 @@ Each store can be connected to a WooCommerce shop: orders arrive by webhook as t
 - Needs `SECRETS_ENCRYPTION_KEY` in `.env` (32 bytes, base64; `.env.example` has a dev-only placeholder that production refuses). `WOO_SYNC_INTERVAL_MINUTES` controls the background job (default 15, `0` = off).
 
 ### Stripe billing (in progress, Step 6)
-- `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in `.env` turn on `POST /webhooks/stripe` (set both or neither; test keys are refused in production). Without them the route does not exist.
+- `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_PRICE_ID` in `.env` turn on `POST /webhooks/stripe` and the `/billing` routes (set all three or none; test keys are refused in production). Without them the routes do not exist. `APP_BASE_URL` (optional, defaults to the first `ALLOWED_ORIGINS` entry) is where Stripe sends owners back.
 - Point a Stripe webhook endpoint at `/webhooks/stripe` for `customer.subscription.created`, `.updated`, `.deleted` and `checkout.session.completed`. Each event is signature-checked over the raw body, stored once, and then the subscription is re-fetched from Stripe and saved under a per-owner lock, so out-of-order and duplicate events converge on Stripe's current state. A failed event answers 5xx so Stripe retries it.
-- Checkout, the customer portal, and feature gating are the next checkpoints.
+- `POST /billing/checkout` (store owners only) creates the Stripe customer if needed, saves it, then returns the hosted Checkout address; it answers 409 when the owner already has access. `POST /billing/portal` returns the hosted billing portal address. The portal needs a one-time setup in the Stripe Dashboard (Settings > Billing > Customer portal); until then it answers 502. The price, customer and return addresses always come from the server and the session, never from the request.
+- Feature gating and the shipped notifier are the next checkpoints.
 - API: `GET/PUT /stores/:storeId/woo` (status / connection), `POST /stores/:storeId/woo/reconcile` and `/woo/replay` (owner only), and the inbound `POST /webhooks/woocommerce/:storeId`.
 
 ## The seed

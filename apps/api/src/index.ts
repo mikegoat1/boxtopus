@@ -27,8 +27,14 @@ function main(): void {
     limits: DEFAULT_LIMITS,
     secretsKey: parseEncryptionKey(env.SECRETS_ENCRYPTION_KEY),
     wooAllowPrivateHosts: env.NODE_ENV !== "production",
-    ...(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET
-      ? { billing: { stripe: createStripeGateway({ secretKey: env.STRIPE_SECRET_KEY, webhookSecret: env.STRIPE_WEBHOOK_SECRET }) } }
+    ...(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET && env.STRIPE_PRICE_ID
+      ? {
+          billing: {
+            stripe: createStripeGateway({ secretKey: env.STRIPE_SECRET_KEY, webhookSecret: env.STRIPE_WEBHOOK_SECRET }),
+            priceId: env.STRIPE_PRICE_ID,
+            returnBaseUrl: env.APP_BASE_URL ?? env.ALLOWED_ORIGINS[0] ?? "http://localhost:3000",
+          },
+        }
       : {}),
     checkDb: async () => {
       await db.$queryRaw`SELECT 1`;

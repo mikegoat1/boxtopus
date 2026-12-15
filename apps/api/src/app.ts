@@ -9,6 +9,7 @@ import { authRouter } from "./modules/auth/auth.routes.js";
 import { createLimiters } from "./http/rate-limit.js";
 import { requestLogging } from "./http/request-logging.js";
 import { corsMiddleware, originCheck } from "./http/security.js";
+import { billingRouter } from "./modules/billing/billing.routes.js";
 import type { BillingDeps } from "./modules/billing/stripe-api.js";
 import { stripeWebhookRouter } from "./modules/billing/webhook.routes.js";
 import { healthRouter, type HealthDeps } from "./modules/health/health.routes.js";
@@ -32,7 +33,7 @@ export interface AppDeps extends HealthDeps {
   secretsKey: Buffer;
   /** Let the Woo client call private addresses: development and tests only. Production must be false. */
   wooAllowPrivateHosts: boolean;
-  /** Stripe billing. Omitted when STRIPE_* is not configured: the webhook route then does not exist. */
+  /** Stripe billing. Omitted when STRIPE_* is not configured: the webhook and billing routes then do not exist. */
   billing?: BillingDeps;
 }
 
@@ -74,6 +75,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(ordersRouter(deps.db, deps.config));
   app.use(wooConnectionRouter(deps.db, deps.config, deps.secretsKey, deps.wooAllowPrivateHosts));
   app.use(wooSyncRouter(deps.db, deps.config, deps.secretsKey, deps.wooAllowPrivateHosts));
+  if (deps.billing) app.use(billingRouter(deps.db, deps.config, deps.billing));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -36,10 +36,15 @@ const EnvSchema = z
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
     // How often the API pulls from connected WooCommerce shops and retries failed events. 0 turns the job off.
     WOO_SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(15),
-    // Stripe billing is optional: with neither set, POST /webhooks/stripe does not exist. Set BOTH to turn it on.
+    // Stripe billing is optional: with none set, POST /webhooks/stripe and the /billing routes do not exist. Set ALL THREE to turn it on.
     // The key's mode (sk_test_ or sk_live_) decides which events are applied; events from the other mode are skipped.
     STRIPE_SECRET_KEY: z.string().regex(/^(sk|rk)_(test|live)_\S+$/, "must be a Stripe secret key (sk_test_... or sk_live_...)").optional(),
     STRIPE_WEBHOOK_SECRET: z.string().regex(/^whsec_\S+$/, "must be a Stripe webhook signing secret (whsec_...)").optional(),
+    // The one Stripe Price (price_...) the subscription is sold at. Create it in the Stripe Dashboard.
+    STRIPE_PRICE_ID: z.string().regex(/^price_\S+$/, "must be a Stripe price id (price_...)").optional(),
+    // Where the web app lives (an origin, no path). Stripe sends owners back here after checkout or the billing portal.
+    // Defaults to the first ALLOWED_ORIGINS entry.
+    APP_BASE_URL: z.string().optional(),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   })
   .superRefine((env, ctx) => {
@@ -53,8 +58,17 @@ const EnvSchema = z
       ctx.addIssue({ code: "custom", path: ["SECRETS_ENCRYPTION_KEY"], message: "is the placeholder from .env.example; generate a real one" });
     }
 
-    if (Boolean(env.STRIPE_SECRET_KEY) !== Boolean(env.STRIPE_WEBHOOK_SECRET)) {
-      ctx.addIssue({ code: "custom", path: ["STRIPE_WEBHOOK_SECRET"], message: "STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET must be set together" });
+    const stripeSet = [env.STRIPE_SECRET_KEY, env.STRIPE_WEBHOOK_SECRET, env.STRIPE_PRICE_ID].filter(Boolean).length;
+    if (stripeSet !== 0 && stripeSet !== 3) {
+      ctx.addIssue({ code: "custom", path: ["STRIPE_WEBHOOK_SECRET"], message: "STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET and STRIPE_PRICE_ID must be set together" });
+    }
+    if (env.APP_BASE_URL) {
+      const problem = originProblem(env.APP_BASE_URL);
+      if (problem) {
+        ctx.addIssue({ code: "custom", path: ["APP_BASE_URL"], message: `"${env.APP_BASE_URL}" ${problem}` });
+      } else if (production && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(env.APP_BASE_URL).hostname)) {
+        ctx.addIssue({ code: "custom", path: ["APP_BASE_URL"], message: `"${env.APP_BASE_URL}" is a local address; not allowed in production` });
+      }
     }
     if (production && env.STRIPE_SECRET_KEY?.includes("_test_")) {
       ctx.addIssue({ code: "custom", path: ["STRIPE_SECRET_KEY"], message: "is a test-mode key; not allowed in production" });

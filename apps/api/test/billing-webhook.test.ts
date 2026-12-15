@@ -2,7 +2,7 @@ import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createUser } from "./helpers/factories.js";
 import { useTestApp } from "./helpers/app.js";
-import { fakeStripeGateway, signStripePayload, stripeEvent, stripeSubscription } from "./helpers/fake-stripe.js";
+import { fakeStripeGateway, signStripePayload, stripeEvent, stripeSubscription, testBilling } from "./helpers/fake-stripe.js";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -17,7 +17,7 @@ describe("POST /webhooks/stripe", () => {
     return sub;
   };
   const ctx = useTestApp({
-    billing: { stripe: fakeStripeGateway((id) => retrieve(id)) },
+    billing: testBilling(fakeStripeGateway((id) => retrieve(id))),
     limits: { webhooks: { windowMs: 60_000, limit: 1_000 } },
   });
 

@@ -87,27 +87,43 @@ describe("loadEnv: WOO_SYNC_INTERVAL_MINUTES", () => {
   });
 
   describe("Stripe billing", () => {
+    const stripe = { STRIPE_SECRET_KEY: "sk_test_abc123", STRIPE_WEBHOOK_SECRET: "whsec_abc123", STRIPE_PRICE_ID: "price_abc123" };
+
     it("is off by default", () => {
       const env = loadEnv({ ...base });
       expect(env.STRIPE_SECRET_KEY).toBeUndefined();
+      expect(env.STRIPE_PRICE_ID).toBeUndefined();
     });
 
-    it("accepts both values together", () => {
-      const env = loadEnv({ ...base, STRIPE_SECRET_KEY: "sk_test_abc123", STRIPE_WEBHOOK_SECRET: "whsec_abc123" });
+    it("accepts all three together", () => {
+      const env = loadEnv({ ...base, ...stripe });
       expect(env.STRIPE_SECRET_KEY).toBe("sk_test_abc123");
+      expect(env.STRIPE_PRICE_ID).toBe("price_abc123");
     });
 
-    it("rejects only one of the two, and malformed values", () => {
-      expect(() => loadEnv({ ...base, STRIPE_SECRET_KEY: "sk_test_abc123" })).toThrow(/set together/);
-      expect(() => loadEnv({ ...base, STRIPE_WEBHOOK_SECRET: "whsec_abc123" })).toThrow(/set together/);
-      expect(() => loadEnv({ ...base, STRIPE_SECRET_KEY: "pk_test_abc", STRIPE_WEBHOOK_SECRET: "whsec_abc" })).toThrow(/STRIPE_SECRET_KEY/);
-      expect(() => loadEnv({ ...base, STRIPE_SECRET_KEY: "sk_test_abc", STRIPE_WEBHOOK_SECRET: "nope" })).toThrow(/STRIPE_WEBHOOK_SECRET/);
+    it("rejects a partial set, and malformed values", () => {
+      for (const missing of Object.keys(stripe)) {
+        const partial = Object.fromEntries(Object.entries(stripe).filter(([k]) => k !== missing));
+        expect(() => loadEnv({ ...base, ...partial }), `without ${missing}`).toThrow(/set together/);
+      }
+      expect(() => loadEnv({ ...base, ...stripe, STRIPE_SECRET_KEY: "pk_test_abc" })).toThrow(/STRIPE_SECRET_KEY/);
+      expect(() => loadEnv({ ...base, ...stripe, STRIPE_WEBHOOK_SECRET: "nope" })).toThrow(/STRIPE_WEBHOOK_SECRET/);
+      expect(() => loadEnv({ ...base, ...stripe, STRIPE_PRICE_ID: "prod_abc" })).toThrow(/STRIPE_PRICE_ID/);
     });
 
     it("refuses a test-mode key in production", () => {
       const prod = { ...base, NODE_ENV: "production", ALLOWED_ORIGINS: "https://app.example.com", JWT_SECRET: "x".repeat(40), SECRETS_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64") };
-      expect(() => loadEnv({ ...prod, STRIPE_SECRET_KEY: "sk_test_abc", STRIPE_WEBHOOK_SECRET: "whsec_abc" })).toThrow(/test-mode key/);
-      expect(loadEnv({ ...prod, STRIPE_SECRET_KEY: "sk_live_abc", STRIPE_WEBHOOK_SECRET: "whsec_abc" }).STRIPE_SECRET_KEY).toBe("sk_live_abc");
+      expect(() => loadEnv({ ...prod, ...stripe })).toThrow(/test-mode key/);
+      expect(loadEnv({ ...prod, ...stripe, STRIPE_SECRET_KEY: "sk_live_abc" }).STRIPE_SECRET_KEY).toBe("sk_live_abc");
+    });
+
+    it("takes APP_BASE_URL as a bare origin, and refuses a local one in production", () => {
+      expect(loadEnv({ ...base, APP_BASE_URL: "https://app.example.com" }).APP_BASE_URL).toBe("https://app.example.com");
+      for (const bad of ["app.example.com", "https://app.example.com/", "https://app.example.com/billing", "ftp://x.test"]) {
+        expect(() => loadEnv({ ...base, APP_BASE_URL: bad }), bad).toThrow(/APP_BASE_URL/);
+      }
+      const prod = { ...base, NODE_ENV: "production", ALLOWED_ORIGINS: "https://app.example.com", JWT_SECRET: "x".repeat(40), SECRETS_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64") };
+      expect(() => loadEnv({ ...prod, APP_BASE_URL: "http://localhost:3000" })).toThrow(/local address/);
     });
   });
 });
