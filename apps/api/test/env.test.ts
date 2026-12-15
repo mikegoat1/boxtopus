@@ -77,3 +77,12 @@ describe("loadEnv: SECRETS_ENCRYPTION_KEY", () => {
     expect(() => loadEnv({ ...withBase, NODE_ENV: "production", ALLOWED_ORIGINS: "https://app.example.com", SECRETS_ENCRYPTION_KEY: placeholder })).toThrow(/placeholder/);
   });
 });
+
+describe("loadEnv: WOO_SYNC_INTERVAL_MINUTES", () => {
+  const withKey = { ...base };
+  it("defaults to 15, accepts 0 (off), and rejects nonsense", () => {
+    expect(loadEnv({ ...withKey }).WOO_SYNC_INTERVAL_MINUTES).toBe(15);
+    expect(loadEnv({ ...withKey, WOO_SYNC_INTERVAL_MINUTES: "0" }).WOO_SYNC_INTERVAL_MINUTES).toBe(0);
+    for (const bad of ["-1", "abc", "2000", "1.5"]) expect(() => loadEnv({ ...withKey, WOO_SYNC_INTERVAL_MINUTES: bad }), bad).toThrow(/WOO_SYNC_INTERVAL_MINUTES/);
+  });
+});

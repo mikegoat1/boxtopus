@@ -34,6 +34,8 @@ const EnvSchema = z
     // Reverse proxies in front of the API. Too high lets clients spoof their IP and dodge rate limits;
     // too low makes every client look like the proxy. 0 = none.
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
+    // How often the API pulls from connected WooCommerce shops and retries failed events. 0 turns the job off.
+    WOO_SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(15),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   })
   .superRefine((env, ctx) => {

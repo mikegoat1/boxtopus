@@ -5,6 +5,7 @@ import { DEFAULT_LIMITS } from "./http/limits.js";
 import { createLogger } from "./logger.js";
 import { buildAuthConfig } from "./modules/auth/config.js";
 import { parseEncryptionKey } from "./modules/woo/crypto.js";
+import { startWooScheduler } from "./modules/woo/scheduler.js";
 
 const SHUTDOWN_GRACE_MS = 10_000;
 
@@ -31,6 +32,16 @@ function main(): void {
     isShuttingDown: () => shuttingDown,
   });
 
+  // Background catch-up with connected WooCommerce shops (webhooks alone can miss updates). 0 turns it off.
+  const stopScheduler =
+    env.WOO_SYNC_INTERVAL_MINUTES > 0
+      ? startWooScheduler(
+          { db, secretsKey: parseEncryptionKey(env.SECRETS_ENCRYPTION_KEY), allowPrivateHosts: env.NODE_ENV !== "production" },
+          logger,
+          env.WOO_SYNC_INTERVAL_MINUTES * 60_000,
+        )
+      : () => undefined;
+
   // Express 5: listen errors (for example EADDRINUSE) arrive in the callback instead of being thrown.
   const server = app.listen(env.API_PORT, (error?: Error) => {
     if (error) {
@@ -42,6 +53,7 @@ function main(): void {
 
   function shutdown(signal: string): void {
     if (shuttingDown) return;
+    stopScheduler();
     shuttingDown = true; // readiness flips to 503 so the host stops routing new traffic here
     logger.info({ signal }, "draining");
 

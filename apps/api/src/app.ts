@@ -13,6 +13,7 @@ import { healthRouter, type HealthDeps } from "./modules/health/health.routes.js
 import { ordersRouter } from "./modules/orders/orders.routes.js";
 import { storesRouter } from "./modules/stores/stores.routes.js";
 import { wooConnectionRouter } from "./modules/woo/connection.routes.js";
+import { wooSyncRouter } from "./modules/woo/sync.routes.js";
 import { wooWebhookRouter } from "./modules/woo/webhook.routes.js";
 
 /** Everything the app needs from the outside. Injected, so tests can pass fakes and never call listen(). */
@@ -67,6 +68,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(storesRouter(deps.db, deps.config));
   app.use(ordersRouter(deps.db, deps.config));
   app.use(wooConnectionRouter(deps.db, deps.config, deps.secretsKey, deps.wooAllowPrivateHosts));
+  app.use(wooSyncRouter(deps.db, deps.config, deps.secretsKey, deps.wooAllowPrivateHosts));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
