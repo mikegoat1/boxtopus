@@ -8,6 +8,7 @@ import { requireStoreMember } from "../../http/require-store-member.js";
 import { getInput, validate } from "../../http/validate.js";
 import { blockedHostReason } from "./client.js";
 import { encryptSecret } from "./crypto.js";
+import { SYNCED_TOPIC } from "./process.js";
 
 const secret = z.string().min(1).max(500);
 
@@ -52,7 +53,8 @@ export function wooConnectionRouter(db: Db, config: AuthConfig, secretsKey: Buff
         where: { id: storeId },
         select: { externalUrl: true, wooWebhookSecretEnc: true, wooConsumerKeyEnc: true, wooConsumerSecretEnc: true, lastSyncedAt: true },
       }),
-      db.webhookEvent.aggregate({ where: { storeId }, _max: { receivedAt: true } }),
+      // Only real webhooks: orders pulled by a sync would otherwise hide a webhook Woo has silently disabled.
+      db.webhookEvent.aggregate({ where: { storeId, topic: { not: SYNCED_TOPIC } }, _max: { receivedAt: true } }),
       db.webhookEvent.count({ where: { storeId, status: "FAILED" } }),
     ]);
     return {

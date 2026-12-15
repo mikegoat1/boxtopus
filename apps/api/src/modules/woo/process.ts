@@ -9,6 +9,9 @@ import { parseWooOrder, type MappedCustomer } from "./mapper.js";
  * separate statement marks the event FAILED so it can be replayed. A claim that is committed on its own would be
  * stranded forever by a crash between the claim and the finish; this design has no such window.
  */
+/** Topic for orders pulled through the REST API, so they are never mistaken for a webhook arriving. */
+export const SYNCED_TOPIC = "order.synced";
+
 export type ProcessOutcome =
   | { outcome: "processed" | "already" | "busy" | "missing" }
   | { outcome: "skipped"; reason: string }
@@ -39,7 +42,8 @@ export async function processEvent(db: Db, eventId: string): Promise<ProcessOutc
         return { outcome: "skipped", reason };
       };
 
-      if (event.topic !== "order.created" && event.topic !== "order.updated") return skip(`${event.topic} is not applied`);
+      // "order.synced" is an order pulled by the reconcile job (see reconcile.ts): applied exactly like an update.
+      if (event.topic !== "order.created" && event.topic !== "order.updated" && event.topic !== SYNCED_TOPIC) return skip(`${event.topic} is not applied`);
       if (!event.store_id) throw new Error("event has no store");
 
       const parsed = parseWooOrder(event.payload);

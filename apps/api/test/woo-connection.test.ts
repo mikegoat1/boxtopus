@@ -126,4 +126,17 @@ describe("Woo connection settings: /stores/:storeId/woo", () => {
     expect(res.status).toBe(200);
     expect(await ctx.db.order.count({ where: { storeId: storeA.id } })).toBe(1);
   });
+
+  it("counts only real webhooks as 'last received': events pulled by a sync must not hide a dead webhook", async () => {
+    const { alice, storeA } = await createWorld(ctx.db);
+    const agent = await loginAgent(ctx.app, alice);
+    const make = (externalId: string, topic: string, receivedAt: Date) =>
+      ctx.db.webhookEvent.create({ data: { source: "WOOCOMMERCE", externalId, storeId: storeA.id, topic, payload: {}, status: "PROCESSED", receivedAt } });
+
+    await make("a:synced", "order.synced", new Date("2026-12-14T12:00:00.000Z")); // a reconcile, newest
+    expect((await agent.get(`/stores/${storeA.id}/woo`)).body.webhook.lastReceivedAt).toBeNull();
+
+    await make("a:hook", "order.updated", new Date("2026-12-10T08:00:00.000Z")); // an actual webhook, older
+    expect((await agent.get(`/stores/${storeA.id}/woo`)).body.webhook.lastReceivedAt).toBe("2026-12-10T08:00:00.000Z");
+  });
 });

@@ -2,7 +2,7 @@ import type { Db } from "@boxtopus/db";
 import { HttpError } from "../../http/errors.js";
 import { createWooClient } from "./client.js";
 import { decryptSecret } from "./crypto.js";
-import { processEvent } from "./process.js";
+import { processEvent, SYNCED_TOPIC } from "./process.js";
 import { dedupeKey } from "./signature.js";
 
 /**
@@ -75,8 +75,8 @@ async function run(deps: SyncDeps, storeId: string, maxPages: number): Promise<R
     for (const order of orders) {
       result.fetched++;
       const body = Buffer.from(JSON.stringify(order));
-      const externalId = dedupeKey(storeId, "order.updated", body);
-      await db.webhookEvent.createMany({ data: [{ source: "WOOCOMMERCE", externalId, storeId, topic: "order.updated", payload: order as never }], skipDuplicates: true });
+      const externalId = dedupeKey(storeId, SYNCED_TOPIC, body);
+      await db.webhookEvent.createMany({ data: [{ source: "WOOCOMMERCE", externalId, storeId, topic: SYNCED_TOPIC, payload: order as never }], skipDuplicates: true });
       const event = await db.webhookEvent.findUniqueOrThrow({ where: { source_externalId: { source: "WOOCOMMERCE", externalId } }, select: { id: true } });
 
       const outcome = await processEvent(db, event.id);

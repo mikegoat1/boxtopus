@@ -117,7 +117,7 @@ describe("owner endpoints: POST /stores/:storeId/woo/replay and /woo/reconcile",
     expect(unconfigured.status).toBe(400);
     expect(unconfigured.body.error.code).toBe("woo_not_configured");
 
-    const woo = await startFakeWoo({ respond: (_req, res) => void res.writeHead(401).end("denied") ?? true });
+    const woo = await startFakeWoo({ respond: (_req, res) => (res.writeHead(401).end("denied"), true) });
     try {
       await agent.put(`/stores/${storeA.id}/woo`).set("Origin", TEST_ORIGIN).send({ siteUrl: woo.url, consumerKey: "ck_leakcheck", consumerSecret: "cs_leakcheck" });
       const res = await post(agent, `/stores/${storeA.id}/woo/reconcile`);

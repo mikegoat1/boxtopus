@@ -56,6 +56,8 @@ describe("reconcileStore: catching up with WooCommerce through its REST API", ()
     expect(await orderCount(storeA.id)).toBe(250);
     expect((await store(storeA.id)).lastSyncedAt).toEqual(NOON);
     expect(woo.requests.every((r) => r.authorization?.startsWith("Basic "))).toBe(true);
+    // pulled orders are recorded as syncs, not webhooks, so they never count as "a webhook arrived"
+    expect((await ctx.db.webhookEvent.findMany({ select: { topic: true } })).every((e) => e.topic === "order.synced")).toBe(true);
   });
 
   it("the next run asks only for what changed since, with an overlap, and applies updates without duplicating", async () => {
@@ -128,7 +130,7 @@ describe("reconcileStore: catching up with WooCommerce through its REST API", ()
 
   it("leaves everything untouched when Woo refuses us, and the error never carries the credentials", async () => {
     const { storeA } = await createWorld(ctx.db);
-    const woo = await fake([], (_req, res) => void res.writeHead(401).end("nope") ?? true);
+    const woo = await fake([], (_req, res) => (res.writeHead(401).end("nope"), true));
     await connect(storeA.id, woo.url);
     const error = await reconcileStore(deps(), storeA.id).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(WooApiError);
@@ -157,7 +159,7 @@ describe("reconcileStore: catching up with WooCommerce through its REST API", ()
   it("reconcileAllStores syncs every connected store, skips unconnected ones, and one store failing does not stop the others", async () => {
     const { storeA, storeB } = await createWorld(ctx.db);
     const good = await fake(orders(2));
-    const bad = await fake([], (_req, res) => void res.writeHead(500).end() ?? true);
+    const bad = await fake([], (_req, res) => (res.writeHead(500).end(), true));
     await connect(storeA.id, bad.url);
     await connect(storeB.id, good.url);
     const owner = await ctx.db.user.findFirstOrThrow();

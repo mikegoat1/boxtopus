@@ -47,6 +47,13 @@ describe("processEvent: applying a stored Woo webhook to orders", () => {
     expect((await event(id)).processedAt).not.toBeNull();
   });
 
+  it("applies an order pulled by a sync (topic order.synced) exactly like an update", async () => {
+    const { storeA } = await createWorld(ctx.db);
+    const id = await stored(storeA.id, wooOrder(), "order.synced");
+    expect(await processEvent(ctx.db, id)).toMatchObject({ outcome: "processed" });
+    expect((await ordersOf(storeA.id))[0]).toMatchObject({ externalId: "727", status: "PROCESSING" });
+  });
+
   it("is idempotent: processing the same event again does nothing", async () => {
     const { storeA } = await createWorld(ctx.db);
     const id = await stored(storeA.id, wooOrder());
