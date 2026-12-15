@@ -4,6 +4,7 @@ import { loadEnv } from "./env.js";
 import { DEFAULT_LIMITS } from "./http/limits.js";
 import { createLogger } from "./logger.js";
 import { buildAuthConfig } from "./modules/auth/config.js";
+import { parseEncryptionKey } from "./modules/woo/crypto.js";
 
 const SHUTDOWN_GRACE_MS = 10_000;
 
@@ -22,6 +23,7 @@ function main(): void {
     allowedOrigins: env.ALLOWED_ORIGINS,
     trustProxyHops: env.TRUST_PROXY_HOPS,
     limits: DEFAULT_LIMITS,
+    secretsKey: parseEncryptionKey(env.SECRETS_ENCRYPTION_KEY),
     checkDb: async () => {
       await db.$queryRaw`SELECT 1`;
     },

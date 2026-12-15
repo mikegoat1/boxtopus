@@ -11,10 +11,13 @@ export interface Limits {
   loginPerIp: LimitRule;
   /** FAILED login attempts per IP + email pair. Stops password guessing without letting anyone lock a victim out from another IP. */
   loginPerEmail: LimitRule;
+  /** Inbound webhook deliveries, per IP + store. Generous: a busy shop sends bursts, and hosted shops can share an IP. */
+  webhooks: LimitRule;
 }
 
 export const DEFAULT_LIMITS: Limits = {
   general: { windowMs: 60_000, limit: 300 },
   loginPerIp: { windowMs: 15 * 60_000, limit: 30 },
   loginPerEmail: { windowMs: 15 * 60_000, limit: 5 },
+  webhooks: { windowMs: 60_000, limit: 600 },
 };

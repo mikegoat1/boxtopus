@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseEncryptionKey } from "./modules/woo/crypto.js";
 
 /**
  * Environment validated ONCE at boot. A bad config should crash at startup, not on the first request.
@@ -18,6 +19,16 @@ const EnvSchema = z
     JWT_SECRET: z
       .string()
       .refine((s) => Buffer.byteLength(s, "utf8") >= 32, "must be at least 32 bytes (try: openssl rand -base64 48)"),
+    // Encrypts the per-store WooCommerce secrets stored in the database: exactly 32 bytes, base64.
+    // Generate one with: openssl rand -base64 32. Losing it makes the stored secrets unreadable (stores re-enter them).
+    SECRETS_ENCRYPTION_KEY: z.string().refine((value) => {
+      try {
+        parseEncryptionKey(value);
+        return true;
+      } catch {
+        return false;
+      }
+    }, "must be exactly 32 bytes of base64 (try: openssl rand -base64 32)"),
     // Comma-separated exact origins (scheme://host[:port]) of the web app(s) allowed to call this API.
     ALLOWED_ORIGINS: z.string().optional(),
     // Reverse proxies in front of the API. Too high lets clients spoof their IP and dodge rate limits;
@@ -30,6 +41,10 @@ const EnvSchema = z
 
     if (production && env.JWT_SECRET.startsWith(PLACEHOLDER_SECRET_PREFIX)) {
       ctx.addIssue({ code: "custom", path: ["JWT_SECRET"], message: "is the placeholder from .env.example; generate a real one" });
+    }
+
+    if (production && Buffer.from(env.SECRETS_ENCRYPTION_KEY, "base64").toString("utf8").startsWith(PLACEHOLDER_SECRET_PREFIX)) {
+      ctx.addIssue({ code: "custom", path: ["SECRETS_ENCRYPTION_KEY"], message: "is the placeholder from .env.example; generate a real one" });
     }
 
     const raw = env.ALLOWED_ORIGINS?.trim();

@@ -5,7 +5,7 @@ import { createApp } from "../../src/app.js";
 import { createLogger } from "../../src/logger.js";
 import type { LimitRule, Limits } from "../../src/http/limits.js";
 import { buildAuthConfig, type AuthConfig, type NodeEnv } from "../../src/modules/auth/config.js";
-import { TEST_JWT_SECRET } from "../test-env.js";
+import { TEST_JWT_SECRET, TEST_SECRETS_KEY } from "../test-env.js";
 import { assertTestDatabase, truncateAll, type TestDb } from "./db.js";
 
 export const TEST_ORIGIN = "http://localhost:3000";
@@ -16,7 +16,7 @@ const RELAXED: LimitRule = { windowMs: 60_000, limit: 1_000_000 };
 export interface TestAppOptions {
   nodeEnv?: NodeEnv;
   /** Override individual rate limits; anything not given is effectively unlimited. */
-  limits?: { general?: LimitRule; loginPerIp?: LimitRule; loginPerEmail?: LimitRule };
+  limits?: { general?: LimitRule; loginPerIp?: LimitRule; loginPerEmail?: LimitRule; webhooks?: LimitRule };
   allowedOrigins?: readonly string[];
   trustProxyHops?: number;
   /** Collect every log line (as a JSON string) here. Without it, logging is silent. */
@@ -42,6 +42,7 @@ export function useTestApp(options: TestAppOptions = {}): TestContext {
     general: options.limits?.general ?? RELAXED,
     loginPerIp: options.limits?.loginPerIp ?? RELAXED,
     loginPerEmail: options.limits?.loginPerEmail ?? RELAXED,
+    webhooks: options.limits?.webhooks ?? RELAXED,
   };
   const sink = options.logs;
 
@@ -66,6 +67,7 @@ export function useTestApp(options: TestAppOptions = {}): TestContext {
       allowedOrigins: options.allowedOrigins ?? [TEST_ORIGIN],
       trustProxyHops: options.trustProxyHops ?? 0,
       limits,
+      secretsKey: TEST_SECRETS_KEY,
       checkDb: async () => {
         await client.$queryRaw`SELECT 1`;
       },
