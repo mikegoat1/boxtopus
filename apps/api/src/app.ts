@@ -9,6 +9,7 @@ import { authRouter } from "./modules/auth/auth.routes.js";
 import { createLimiters } from "./http/rate-limit.js";
 import { requestLogging } from "./http/request-logging.js";
 import { corsMiddleware, originCheck } from "./http/security.js";
+import { aiRouter, type AiDeps } from "./modules/ai/ai.routes.js";
 import { billingRouter } from "./modules/billing/billing.routes.js";
 import { billingStatusRouter } from "./modules/billing/status.routes.js";
 import type { BillingDeps } from "./modules/billing/stripe-api.js";
@@ -40,6 +41,8 @@ export interface AppDeps extends HealthDeps {
   billing?: BillingDeps;
   /** Sends customer emails. Omitted when none is configured: shipped notifications then stay queued. */
   notifier?: Notifier;
+  /** The AI assistant. Omitted when AI_PROVIDER is not configured: its routes then do not exist. */
+  ai?: AiDeps;
 }
 
 /**
@@ -86,6 +89,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(wooSyncRouter(deps.db, deps.config, deps.secretsKey, deps.wooAllowPrivateHosts));
   app.use(billingStatusRouter(deps.db, deps.config));
   if (deps.billing) app.use(billingRouter(deps.db, deps.config, deps.billing));
+  if (deps.ai) app.use(aiRouter(deps.db, deps.config, deps.ai));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -5,6 +5,7 @@ import { DEFAULT_LIMITS } from "./http/limits.js";
 import { createLogger } from "./logger.js";
 import { buildAuthConfig } from "./modules/auth/config.js";
 import { createStripeGateway } from "./modules/billing/stripe-api.js";
+import { aiRouterDepsFromEnv } from "./modules/ai/config.js";
 import { ConsoleNotifier, ResendNotifier, type Notifier } from "./modules/notifications/notifier.js";
 import { startNotificationSweep } from "./modules/notifications/sweep.js";
 import { parseEncryptionKey } from "./modules/woo/crypto.js";
@@ -38,6 +39,7 @@ function main(): void {
     secretsKey: parseEncryptionKey(env.SECRETS_ENCRYPTION_KEY),
     wooAllowPrivateHosts: env.NODE_ENV !== "production",
     ...(notifier ? { notifier } : {}),
+    ...aiRouterDepsFromEnv(env),
     ...(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET && env.STRIPE_PRICE_ID
       ? {
           billing: {
