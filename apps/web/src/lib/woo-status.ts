@@ -85,11 +85,16 @@ export interface SyncChip {
 }
 
 /**
- * The short sync status for the top bar. Failed events win over everything (they need a look); then a long silence;
+ * The short sync status for the top bar. "Not connected" only when neither the webhook secret nor the REST credentials
+ * are saved. Failed events win over everything else (they need a look); then a long silence;
  * then, when all is well, how long ago the freshest webhook or sync was. The label is text, never colour alone.
  */
-export function describeSyncChip(woo: { webhook: { configured: boolean; lastReceivedAt: string | null }; lastSyncedAt: string | null; failedEvents: number }, now: Date = new Date()): SyncChip {
-  if (!woo.webhook.configured) return { level: "info", label: "Woo not connected" };
+export function describeSyncChip(
+  woo: { webhook: { configured: boolean; lastReceivedAt: string | null }; rest?: { configured: boolean }; lastSyncedAt: string | null; failedEvents: number },
+  now: Date = new Date(),
+): SyncChip {
+  // Connected by either route: the webhook secret (orders pushed to us) or the REST credentials (orders pulled by the sync).
+  if (!woo.webhook.configured && !woo.rest?.configured) return { level: "info", label: "Woo not connected" };
   if (woo.failedEvents > 0) return { level: "warn", label: `${plural(woo.failedEvents, "sync problem", "sync problems")}` };
   const times = [woo.webhook.lastReceivedAt, woo.lastSyncedAt].filter((t): t is string => !!t).map((t) => new Date(t).getTime()).filter((t) => !Number.isNaN(t));
   if (times.length === 0) return { level: "info", label: "Waiting for first sync" };
