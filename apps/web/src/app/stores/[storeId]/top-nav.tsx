@@ -1,0 +1,32 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+export function TopNav({ storeId }: { storeId: string }) {
+  const pathname = usePathname();
+  const base = `/stores/${encodeURIComponent(storeId)}`;
+  const items = [
+    { href: `${base}/orders`, label: "Orders" },
+    { href: `${base}/woo`, label: "Sync" },
+    { href: `${base}/assistant`, label: "Assistant" },
+    { href: "/billing", label: "Billing" },
+  ];
+  return (
+    <nav aria-label="Main" className="flex items-center gap-1">
+      {items.map((item) => {
+        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            className={`rounded-md px-3 py-2 text-sm ${active ? "bg-accent-soft font-medium text-foreground" : "text-muted hover:text-foreground"}`}
+          >
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

@@ -43,3 +43,16 @@ export function ordersQuery(searchParams: SearchParams, cursor?: string): URLSea
   if (cursor) out.append("cursor", cursor);
   return out;
 }
+
+/**
+ * The link from a list row to its detail pane. The filters (and the current page's cursor) are kept, so opening a
+ * row never changes which orders the list shows. The id is encoded: a crafted id cannot add parameters.
+ */
+export function orderHref(base: string, filters: URLSearchParams, orderId: string, cursor?: string): string {
+  const out = new URLSearchParams(filters);
+  out.delete("cursor");
+  out.delete("order");
+  if (cursor) out.append("cursor", cursor);
+  out.append("order", orderId);
+  return `${base}?${out.toString()}`;
+}

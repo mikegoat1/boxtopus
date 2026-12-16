@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDateTime, formatMoney, ordersQuery } from "./format";
+import { formatDateTime, formatMoney, orderHref, ordersQuery } from "./format";
 
 describe("formatMoney (display only: the API sends exact integer cents)", () => {
   it("formats by the order's own currency", () => {
@@ -50,5 +50,20 @@ describe("ordersQuery builds the API query from the page's URL, keeping only wha
 
   it("encodes special characters", () => {
     expect(ordersQuery({ q: "a&b=c d" }).toString()).toBe("q=a%26b%3Dc+d");
+  });
+});
+
+describe("orderHref links a list row to its detail pane, keeping the filters", () => {
+  it("adds order=<id> to the filters and drops the cursor-free base cleanly", () => {
+    expect(orderHref("/stores/s1/orders", new URLSearchParams("q=ada&status=SHIPPED"), "o9")).toBe("/stores/s1/orders?q=ada&status=SHIPPED&order=o9");
+    expect(orderHref("/stores/s1/orders", new URLSearchParams(), "o9")).toBe("/stores/s1/orders?order=o9");
+  });
+
+  it("keeps the current page cursor so the list does not jump when a row is opened", () => {
+    expect(orderHref("/stores/s1/orders", new URLSearchParams("q=ada"), "o9", "cur1")).toBe("/stores/s1/orders?q=ada&cursor=cur1&order=o9");
+  });
+
+  it("encodes the id, so a crafted id cannot add parameters", () => {
+    expect(orderHref("/stores/s1/orders", new URLSearchParams(), "a&b=c")).toBe("/stores/s1/orders?order=a%26b%3Dc");
   });
 });

@@ -78,3 +78,23 @@ export function summarizeSync(kind: "reconcile" | "replay", result: ReconcileSum
   const parts = [`${r.processed} applied`, ...(r.skipped ? [`${r.skipped} skipped`] : []), ...(r.busy ? [`${r.busy} busy`] : []), ...(r.failed ? [`${r.failed} still failing`] : [])];
   return `Retried ${plural(r.attempted, "event", "events")}: ${parts.join(", ")}.${gaveUp}`;
 }
+
+export interface SyncChip {
+  level: "ok" | "warn" | "info";
+  label: string;
+}
+
+/**
+ * The short sync status for the top bar. Failed events win over everything (they need a look); then a long silence;
+ * then, when all is well, how long ago the freshest webhook or sync was. The label is text, never colour alone.
+ */
+export function describeSyncChip(woo: { webhook: { configured: boolean; lastReceivedAt: string | null }; lastSyncedAt: string | null; failedEvents: number }, now: Date = new Date()): SyncChip {
+  if (!woo.webhook.configured) return { level: "info", label: "Woo not connected" };
+  if (woo.failedEvents > 0) return { level: "warn", label: `${plural(woo.failedEvents, "sync problem", "sync problems")}` };
+  const times = [woo.webhook.lastReceivedAt, woo.lastSyncedAt].filter((t): t is string => !!t).map((t) => new Date(t).getTime()).filter((t) => !Number.isNaN(t));
+  if (times.length === 0) return { level: "info", label: "Waiting for first sync" };
+  const latest = Math.max(...times);
+  const elapsed = now.getTime() - latest;
+  if (elapsed > DAY) return { level: "warn", label: `No sync for ${plural(Math.floor(elapsed / DAY), "day", "days")}` };
+  return { level: "ok", label: `Synced ${formatAgo(new Date(latest).toISOString(), now)}` };
+}

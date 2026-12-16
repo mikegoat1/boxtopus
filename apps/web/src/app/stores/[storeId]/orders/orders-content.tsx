@@ -1,41 +1,85 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { formatDateTime, formatMoney, ordersQuery } from "@/lib/format";
+import { formatDateTime, formatMoney, orderHref, ordersQuery } from "@/lib/format";
 import { getOrdersPage, getStore, type OrderRow } from "@/lib/orders";
 import { OrdersFilters, statusLabel } from "./orders-filters";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
+// One hue per status, no two close together. The label is text, so meaning never depends on colour alone.
 const BADGE: Record<string, string> = {
-  PENDING: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
-  PROCESSING: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
-  ON_HOLD: "bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200",
-  SHIPPED: "bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200",
-  COMPLETED: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
+  PENDING: "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200",
+  PROCESSING: "bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200",
+  ON_HOLD: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+  SHIPPED: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
+  COMPLETED: "bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-200",
   CANCELLED: "bg-zinc-200 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200",
-  REFUNDED: "bg-purple-100 text-purple-900 dark:bg-purple-950 dark:text-purple-200",
+  REFUNDED: "bg-stone-200 text-stone-900 dark:bg-stone-800 dark:text-stone-200",
   FAILED: "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200",
 };
 
 function StatusBadge({ status }: { status: string }) {
-  // The label is text, so meaning never depends on colour alone.
   return <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${BADGE[status] ?? BADGE["CANCELLED"]}`}>{statusLabel(status)}</span>;
 }
 
-function Row({ order, timeZone }: { order: OrderRow; timeZone: string }) {
+function ListRow({ order, href, selected, timeZone }: { order: OrderRow; href: string; selected: boolean; timeZone: string }) {
   return (
-    <tr className="border-t border-zinc-200 dark:border-zinc-800">
-      <td className="px-3 py-2 font-medium tabular-nums">{order.number}</td>
-      <td className="px-3 py-2 whitespace-nowrap text-zinc-600 dark:text-zinc-400">{formatDateTime(order.placedAt, timeZone)}</td>
-      <td className="px-3 py-2">
+    <li>
+      <Link
+        href={href}
+        scroll={false}
+        aria-current={selected ? "true" : undefined}
+        className={`flex items-center gap-3 border-b border-line border-l-4 px-4 py-3 ${selected ? "border-l-accent bg-accent-soft" : "border-l-transparent hover:bg-accent-soft/50"}`}
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium tabular-nums">
+            {order.number} <span className="font-normal">· {order.customer.name ?? "No name"}</span>
+          </span>
+          <span className="block text-sm text-muted">{formatDateTime(order.placedAt, timeZone)}</span>
+        </span>
         <StatusBadge status={order.status} />
-      </td>
-      <td className="px-3 py-2">
-        <div>{order.customer.name ?? <span className="text-zinc-500">No name</span>}</div>
-        {order.customer.email ? <div className="text-xs text-zinc-500">{order.customer.email}</div> : null}
-      </td>
-      <td className="px-3 py-2 text-right tabular-nums">{formatMoney(order.totalCents, order.currency)}</td>
-    </tr>
+        <span className="w-20 text-right tabular-nums">{formatMoney(order.totalCents, order.currency)}</span>
+      </Link>
+    </li>
+  );
+}
+
+function Detail({ order, storeId, timeZone }: { order: OrderRow; storeId: string; timeZone: string }) {
+  const assistant = `/stores/${encodeURIComponent(storeId)}/assistant?order=${encodeURIComponent(order.number)}`;
+  const fact = "flex flex-col gap-0.5 rounded-lg border border-line bg-surface p-3";
+  return (
+    <section aria-labelledby="order-h" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 id="order-h" className="text-2xl font-semibold tracking-tight">
+          Order {order.number}
+        </h2>
+        <StatusBadge status={order.status} />
+        <span className="flex-1" />
+        <Link href={assistant} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-fg">
+          Draft a reply
+        </Link>
+      </div>
+      <dl className="grid gap-3 sm:grid-cols-3">
+        <div className={fact}>
+          <dt className="text-sm text-muted">Customer</dt>
+          <dd className="font-medium">{order.customer.name ?? "No name"}</dd>
+          <dd className="break-words text-sm text-muted">{order.customer.email ?? "No email"}</dd>
+        </div>
+        <div className={fact}>
+          <dt className="text-sm text-muted">Placed</dt>
+          <dd className="font-medium">{formatDateTime(order.placedAt, timeZone)}</dd>
+          <dd className="text-sm text-muted">Store time ({timeZone})</dd>
+        </div>
+        <div className={fact}>
+          <dt className="text-sm text-muted">Total</dt>
+          <dd className="font-medium tabular-nums">{formatMoney(order.totalCents, order.currency)}</dd>
+          <dd className="text-sm text-muted">{order.currency}</dd>
+        </div>
+      </dl>
+      <p className="rounded-lg border border-line bg-surface p-3 text-sm text-muted">
+        The assistant only writes drafts. Nothing is ever sent for you. Line items and addresses are not shown yet, because the orders API does not return them.
+      </p>
+    </section>
   );
 }
 
@@ -49,9 +93,10 @@ export async function OrdersContent({
   const { storeId } = await params;
   const sp = await searchParams;
   const cursor = typeof sp["cursor"] === "string" && sp["cursor"].length <= 200 ? sp["cursor"] : undefined;
+  const selectedId = typeof sp["order"] === "string" && sp["order"].length <= 100 ? sp["order"] : undefined;
 
   const here = `/stores/${encodeURIComponent(storeId)}/orders`;
-  const filterQuery = ordersQuery(sp); // the filters only, reused by the paging links and the export link
+  const filterQuery = ordersQuery(sp); // the filters only, reused by the paging links, the row links and the export link
   const loginNext = `${here}${filterQuery.size ? `?${filterQuery}` : ""}`;
 
   const store = await getStore(storeId);
@@ -68,86 +113,79 @@ export async function OrdersContent({
     from: typeof sp["from"] === "string" ? sp["from"] : "",
     to: typeof sp["to"] === "string" ? sp["to"] : "",
   };
+  const filtersActive = filterQuery.size > 0;
 
   const exportHref = `/api/stores/${encodeURIComponent(storeId)}/orders/export.csv${filterQuery.size ? `?${filterQuery}` : ""}`;
   const nextHref = page.data?.nextCursor ? `${here}?${ordersQuery(sp, page.data.nextCursor)}` : null;
+  const orders = page.data?.orders ?? [];
+  const selected = selectedId ? orders.find((o) => o.id === selectedId) : undefined;
 
   return (
     <>
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm">
-            <Link href="/stores" className="underline underline-offset-4">
-              All stores
-            </Link>
+          <h1 className="text-2xl font-semibold tracking-tight">Orders</h1>
+          <p className="text-sm text-muted">
+            {name}. Times are shown in {timezone}.
           </p>
-          <h1 className="text-2xl font-semibold tracking-tight">{name}: orders</h1>
-          <p className="text-sm text-zinc-500">Times are shown in {timezone}.</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Link href={`/stores/${encodeURIComponent(storeId)}/assistant`} className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium dark:border-zinc-700">
-            Assistant
-          </Link>
-          <Link href={`/stores/${encodeURIComponent(storeId)}/woo`} className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium dark:border-zinc-700">
-            WooCommerce sync
-          </Link>
-          {/* A plain link on purpose: next/link would try to prefetch a download. The browser sends the session cookie. */}
-          <a href={exportHref} download className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium dark:border-zinc-700">
-            Export CSV
-          </a>
-        </div>
+        {/* A plain link on purpose: next/link would try to prefetch a download. The browser sends the session cookie. */}
+        <a href={exportHref} download className="rounded-md border border-control px-3 py-2 text-sm font-medium">
+          Export CSV
+        </a>
       </header>
 
-      <OrdersFilters storeId={storeId} values={values} />
+      <details open={filtersActive} className="rounded-lg border border-line bg-surface">
+        <summary className="cursor-pointer px-4 py-3 text-sm font-medium">{filtersActive ? "Filters (applied)" : "Filters"}</summary>
+        <OrdersFilters storeId={storeId} values={values} />
+      </details>
 
       {!page.data ? (
         <p role="alert" className="rounded-lg border border-red-300 p-4 text-sm text-red-700 dark:border-red-900 dark:text-red-300">
           {page.status === 400 ? "Those filters are not valid. Check the dates and try again." : "Could not load orders. Please try again."}
         </p>
-      ) : page.data.orders.length === 0 ? (
-        <p className="rounded-lg border border-zinc-200 p-4 text-sm text-zinc-600 dark:border-zinc-800 dark:text-zinc-400">
+      ) : orders.length === 0 ? (
+        <p className="rounded-lg border border-line bg-surface p-4 text-sm text-muted">
           No orders match these filters.{" "}
           <Link href={here} className="underline underline-offset-4">
             Clear filters
           </Link>
         </p>
       ) : (
-        <>
-          <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
-            <table className="w-full min-w-[40rem] text-left text-sm">
-              <caption className="sr-only">Orders, newest first</caption>
-              <thead className="bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500 dark:bg-zinc-900">
-                <tr>
-                  <th scope="col" className="px-3 py-2 font-medium">Order</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Placed</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Status</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Customer</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {page.data.orders.map((order) => (
-                  <Row key={order.id} order={order} timeZone={timezone} />
-                ))}
-              </tbody>
-            </table>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
+          <div className="overflow-hidden rounded-lg border border-line bg-surface">
+            <h2 className="sr-only">Order list, newest first</h2>
+            <ul>
+              {orders.map((order) => (
+                <ListRow key={order.id} order={order} href={orderHref(here, filterQuery, order.id, cursor)} selected={order.id === selected?.id} timeZone={timezone} />
+              ))}
+            </ul>
+            <nav aria-label="Pagination" className="flex items-center justify-between px-4 py-3 text-sm">
+              <span className="text-muted">{orders.length} on this page</span>
+              <span className="flex gap-4">
+                {cursor ? (
+                  <Link href={`${here}${filterQuery.size ? `?${filterQuery}` : ""}`} className="underline underline-offset-4">
+                    First page
+                  </Link>
+                ) : null}
+                {nextHref ? (
+                  <Link href={nextHref} className="underline underline-offset-4">
+                    Next page
+                  </Link>
+                ) : null}
+              </span>
+            </nav>
           </div>
-          <nav aria-label="Pagination" className="flex items-center justify-between text-sm">
-            <span className="text-zinc-500">{page.data.orders.length} orders on this page, newest first</span>
-            <span className="flex gap-4">
-              {cursor ? (
-                <Link href={`${here}${filterQuery.size ? `?${filterQuery}` : ""}`} className="underline underline-offset-4">
-                  First page
-                </Link>
-              ) : null}
-              {nextHref ? (
-                <Link href={nextHref} className="underline underline-offset-4">
-                  Next page
-                </Link>
-              ) : null}
-            </span>
-          </nav>
-        </>
+          <div className={selected ? "order-first lg:order-none" : ""}>
+            {selected ? (
+              <Detail order={selected} storeId={storeId} timeZone={timezone} />
+            ) : (
+              <p className="rounded-lg border border-dashed border-control p-6 text-sm text-muted">
+                {selectedId ? "That order is not on this page. Pick one from the list." : "Select an order to see its details here."}
+              </p>
+            )}
+          </div>
+        </div>
       )}
     </>
   );

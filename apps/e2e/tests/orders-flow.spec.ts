@@ -16,17 +16,24 @@ test("sign in, filter the orders, export the CSV", async ({ page }) => {
   // The signed-in owner sees their stores and opens the first one's orders.
   await expect(page.getByRole("heading", { name: "Your stores" })).toBeVisible();
   await page.getByRole("link", { name: "View orders" }).first().click();
-  await expect(page.getByRole("table")).toBeVisible();
+  const list = page.getByRole("list").filter({ has: page.getByRole("link", { name: /On hold|Pending|Processing|Shipped|Completed|Cancelled|Refunded|Failed/ }) });
+  await expect(list.first()).toBeVisible();
 
-  // Filter to one small status, so the export is short.
+  // Filter to one small status, so the export is short. The filters sit in a collapsed panel.
+  await page.getByText("Filters", { exact: true }).click();
   await page.getByLabel("On hold").check();
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page).toHaveURL(/status=ON_HOLD/);
-  const rows = page.getByRole("table").locator("tbody tr");
+  const rows = page.getByRole("main").locator("ul > li > a");
   await expect(rows.first()).toBeVisible();
-  const statusCells = await rows.locator("td:nth-child(3)").allTextContents();
-  expect(statusCells.length).toBeGreaterThan(0);
-  expect(new Set(statusCells.map((t) => t.trim())).size).toBe(1); // every visible order has the same status
+  const texts = await rows.allTextContents();
+  expect(texts.length).toBeGreaterThan(0);
+  for (const t of texts) expect(t).toContain("On hold"); // every visible order has the same status
+
+  // Opening a row shows its detail beside the list, and keeps the filter in the URL.
+  await rows.first().click();
+  await expect(page.getByRole("heading", { name: /^Order / })).toBeVisible();
+  await expect(page).toHaveURL(/status=ON_HOLD.*order=/);
 
   // The export honours the same filter: header row, then only ON_HOLD orders.
   const download = page.waitForEvent("download");
