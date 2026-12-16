@@ -2,7 +2,7 @@
 
 Order-operations dashboard for small online stores: WooCommerce sync, search/filter/CSV export, Stripe subscriptions, "your order shipped" emails, and an AI assistant for daily summaries and reply drafts. Several stores, each with owners and staff, share one database and are kept apart by the API.
 
-![The orders page filtered to On hold, with the Export CSV button](docs/images/orders-filtered.png)
+![The orders page filtered to On hold: orders grouped by day on the left, the selected order on the right](docs/images/orders-filtered.png)
 
 **Status (2026-12-15):** built and tested locally: auth and tenant isolation, the orders dashboard with CSV export, WooCommerce sync, Stripe subscriptions and the shipped-order email, the AI assistant, tests with coverage floors and CI, and Docker images. **Not done:** an actual deployment (Dockerfiles and a Cloud Run + Neon deploy script and runbook exist, but nothing has been deployed), and nothing has been run against real Stripe, Resend, Anthropic, Bedrock or a real WooCommerce shop. Texting (Twilio) was dropped from scope; shipping notices are email only. See [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
@@ -90,13 +90,25 @@ Tests run against a separate `boxtopus_test` database: `pnpm --filter @boxtopus/
 
 After signing in, `/stores` lists your stores and `/stores/<id>/orders` shows that store's orders, newest first. Both OWNER and STAFF can use it.
 
+<p>
+  <img src="docs/images/orders-split-view.png" alt="Orders in light mode: the list grouped by day beside the selected order's details" width="49%">
+  <img src="docs/images/orders-split-view-dark.png" alt="The same screen in dark mode" width="49%">
+</p>
+<p>
+  <img src="docs/images/orders-phone-list.png" alt="The orders list on a phone, with the top bar and the sync status" width="24%">
+  <img src="docs/images/orders-phone-detail.png" alt="An opened order on a phone, with a Back to orders button" width="24%">
+</p>
+
+*Screenshots are the seeded demo data (fake customers) on a local build. The top bar shows the WooCommerce sync status; it reads "Woo not connected" here because the demo store has no live shop.*
+
+- **Layout:** a split view. The list is grouped by the store's own calendar day ("Today", "Yesterday", "Sun, Nov 29"), 25 orders to a page, and on a wide screen it scrolls inside its own panel so the page stays one screen tall. The selected order sits beside it, and is kept in the URL (`?order=`), so a view can be linked. On a phone an opened order replaces the list, with a "Back to orders" button that keeps your filters and page.
 - **Filters** live in the URL (so a view can be bookmarked or shared): search (`q`: order number *prefix*, or a customer name or email *containing* the text, case-insensitive), status (one or more), and a date range. Dates are whole days **in the store's own timezone**, so "Nov 1" for a Los Angeles store means Nov 1 in Los Angeles, including the 25-hour day when daylight saving ends.
-- **Paging** is keyset (`nextCursor`), not page numbers, so it stays fast and never skips or repeats an order, even when many orders share a timestamp.
+- **Paging** is keyset (`nextCursor`), not page numbers (the web app asks for 25 at a time; the API's own default is 50), so it stays fast and never skips or repeats an order, even when many orders share a timestamp.
 - **Export CSV** downloads exactly what the filters select, streamed in pages of 1,000 so memory stays flat however large the store is, and it stops reading from the database if you close the tab. The file is UTF-8 with a BOM (Excel reads accents correctly), money is exact decimal text from integer cents, and any cell that could be run as a spreadsheet formula (a customer typing `=HYPERLINK(...)` as their name) is neutralized with a leading apostrophe.
 - API: `GET /stores/:storeId/orders`, `/orders/export.csv`, `/orders/:orderId`. The store always comes from the URL plus a membership check; another store's order id is a 404 identical to a missing one.
 - Request logs record the path only, never the query string, because the search box can hold a customer's name or email.
 
-Indexes were added after measuring: see [docs/performance.md](docs/performance.md) for the before/after numbers. Not built yet: order detail page and write-back to WooCommerce.
+Indexes were added after measuring: see [docs/performance.md](docs/performance.md) for the before/after numbers. Not built yet: line items and addresses in the order detail pane (the orders API does not return them yet) and write-back to WooCommerce.
 
 ## WooCommerce sync
 
