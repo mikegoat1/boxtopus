@@ -98,4 +98,28 @@ describe("describeSyncChip: the short sync status for the top bar", () => {
     expect(describeSyncChip({ webhook: { configured: false, lastReceivedAt: null }, lastSyncedAt: null, failedEvents: 0 }, NOW)).toEqual({ level: "info", label: "Woo not connected" });
     expect(describeSyncChip({ webhook: { configured: true, lastReceivedAt: null }, lastSyncedAt: null, failedEvents: 0 }, NOW)).toEqual({ level: "info", label: "Waiting for first sync" });
   });
+
+  // A store can sync through REST credentials alone (no webhook secret): the API supports it and the scheduled
+  // reconcile runs for it, so it must not read as "not connected" and must still surface failed events.
+  describe("a store connected by REST credentials only", () => {
+    const noWebhook = { configured: false, lastReceivedAt: null };
+    const rest = { configured: true };
+
+    it("is ok, with the time of the last sync, not 'not connected'", () => {
+      expect(describeSyncChip({ webhook: noWebhook, rest, lastSyncedAt: ago(10 * MIN), failedEvents: 0 }, NOW)).toEqual({ level: "ok", label: "Synced 10 minutes ago" });
+    });
+
+    it("still warns about failed events, which win over everything", () => {
+      expect(describeSyncChip({ webhook: noWebhook, rest, lastSyncedAt: ago(10 * MIN), failedEvents: 2 }, NOW)).toEqual({ level: "warn", label: "2 sync problems" });
+    });
+
+    it("warns after a day of silence, and waits for the first sync before that", () => {
+      expect(describeSyncChip({ webhook: noWebhook, rest, lastSyncedAt: ago(2 * DAY), failedEvents: 0 }, NOW)).toEqual({ level: "warn", label: "No sync for 2 days" });
+      expect(describeSyncChip({ webhook: noWebhook, rest, lastSyncedAt: null, failedEvents: 0 }, NOW)).toEqual({ level: "info", label: "Waiting for first sync" });
+    });
+
+    it("is only 'not connected' when neither the webhook nor the REST credentials are saved", () => {
+      expect(describeSyncChip({ webhook: noWebhook, rest: { configured: false }, lastSyncedAt: null, failedEvents: 0 }, NOW)).toEqual({ level: "info", label: "Woo not connected" });
+    });
+  });
 });
