@@ -13,7 +13,7 @@ export function TopNav({ storeId }: { storeId: string }) {
     { href: "/billing", label: "Billing" },
   ];
   return (
-    <nav aria-label="Main" className="flex items-center gap-1">
+    <nav aria-label="Main" className="-mx-2 order-last flex basis-full items-center gap-1 overflow-x-auto sm:order-none sm:mx-0 sm:basis-auto sm:overflow-visible">
       {items.map((item) => {
         const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
         return (
@@ -21,7 +21,7 @@ export function TopNav({ storeId }: { storeId: string }) {
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`rounded-md px-3 py-2 text-sm ${active ? "bg-accent-soft font-medium text-foreground" : "text-muted hover:text-foreground"}`}
+            className={`shrink-0 rounded-md px-3 py-2 text-sm ${active ? "bg-accent-soft font-medium text-foreground" : "text-muted hover:text-foreground"}`}
           >
             {item.label}
           </Link>

@@ -32,7 +32,7 @@ test("sign in, filter the orders, export the CSV", async ({ page }) => {
 
   // Opening a row shows its detail beside the list, and keeps the filter in the URL.
   await rows.first().click();
-  await expect(page.getByRole("heading", { name: /^Order / })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Order \d+$/ })).toBeVisible();
   await expect(page).toHaveURL(/status=ON_HOLD.*order=/);
 
   // The export honours the same filter: header row, then only ON_HOLD orders.
@@ -50,4 +50,47 @@ test("sign in, filter the orders, export the CSV", async ({ page }) => {
 test("a signed-out visitor cannot read orders or export", async ({ request }) => {
   const res = await request.get("http://localhost:4000/stores/00000000-0000-7000-8000-000000000000/orders/export.csv");
   expect(res.status()).toBe(401);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the top bar fits, and an opened order replaces the list until you go back", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(EMAIL);
+    await page.getByLabel("Password").fill(PASSWORD);
+    await page.getByRole("button", { name: /sign in|log in/i }).click();
+    await expect(page.getByRole("heading", { name: "Your stores" })).toBeVisible();
+    await page.getByRole("link", { name: "View orders" }).first().click();
+    await expect(page.getByText("Filters", { exact: true })).toBeVisible();
+
+    // The top bar: nothing is cut off or pushed past the right edge, and the page does not scroll sideways.
+    const width = page.viewportSize()!.width;
+    const bar = page.getByRole("banner");
+    for (const name of ["Orders", "Sync", "Assistant", "Billing"]) {
+      const box = await bar.getByRole("link", { name, exact: true }).boundingBox();
+      expect(box, name).not.toBeNull();
+      expect(box!.x + box!.width, `${name} fits`).toBeLessThanOrEqual(width);
+    }
+    const sync = await bar.getByRole("link", { name: /Woo|Synced|sync|Waiting/i }).first().boundingBox();
+    expect(sync!.x + sync!.width, "sync chip fits").toBeLessThanOrEqual(width);
+    const signOut = await bar.getByRole("button", { name: "Sign out" }).boundingBox();
+    expect(signOut!.x + signOut!.width, "sign out fits").toBeLessThanOrEqual(width);
+    expect(signOut!.height, "sign out is one line").toBeLessThan(40);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+    // Opening an order shows its detail where you can see it, not above a list you are scrolled down in.
+    const rows = page.getByRole("main").locator("ul > li > a");
+    await rows.nth(5).scrollIntoViewIfNeeded();
+    await rows.nth(5).click();
+    const heading = page.getByRole("heading", { name: /^Order \d+$/ });
+    await expect(heading).toBeVisible();
+    await expect(heading).toBeInViewport();
+    await expect(rows.first()).toBeHidden(); // the list steps aside on a phone
+
+    // Back returns to the list with the filters kept.
+    await page.getByRole("link", { name: "Back to orders" }).click();
+    await expect(rows.first()).toBeVisible();
+    await expect(heading).toBeHidden();
+  });
 });

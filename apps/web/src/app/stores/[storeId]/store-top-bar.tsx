@@ -18,8 +18,8 @@ export async function StoreTopBar({ params }: { params: Promise<{ storeId: strin
 
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-surface">
-      <div className="mx-auto flex h-14 w-full max-w-[100rem] items-center gap-4 px-4 sm:px-6">
-        <Link href="/stores" className="font-semibold tracking-tight">
+      <div className="mx-auto flex w-full max-w-[100rem] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 sm:h-14 sm:flex-nowrap sm:gap-x-4 sm:px-6 sm:py-0">
+        <Link href="/stores" className="shrink-0 font-semibold tracking-tight">
           Boxtopus
         </Link>
         <TopNav storeId={storeId} />
@@ -27,11 +27,11 @@ export async function StoreTopBar({ params }: { params: Promise<{ storeId: strin
         {chip ? (
           <Link
             href={`/stores/${encodeURIComponent(storeId)}/woo`}
-            className="flex items-center gap-2 rounded-md border border-control px-3 py-1.5 text-sm"
+            className="flex min-w-0 items-center gap-2 rounded-md border border-control px-3 py-1.5 text-sm"
             title="WooCommerce sync status"
           >
-            <span className={`size-2 rounded-full ${DOT[chip.level]}`} aria-hidden="true" />
-            <span>{chip.label}</span>
+            <span className={`size-2 shrink-0 rounded-full ${DOT[chip.level]}`} aria-hidden="true" />
+            <span className="truncate">{chip.label}</span>
           </Link>
         ) : null}
         <span className="hidden text-sm text-muted md:inline">{store.data.store.name}</span>

@@ -44,11 +44,14 @@ function ListRow({ order, href, selected, timeZone }: { order: OrderRow; href: s
   );
 }
 
-function Detail({ order, storeId, timeZone }: { order: OrderRow; storeId: string; timeZone: string }) {
+function Detail({ order, storeId, timeZone, backHref }: { order: OrderRow; storeId: string; timeZone: string; backHref: string }) {
   const assistant = `/stores/${encodeURIComponent(storeId)}/assistant?order=${encodeURIComponent(order.number)}`;
   const fact = "flex flex-col gap-0.5 rounded-lg border border-line bg-surface p-3";
   return (
     <section aria-labelledby="order-h" className="flex flex-col gap-4">
+      <Link href={backHref} className="self-start rounded-md border border-control px-3 py-2 text-sm font-medium lg:hidden">
+        <span aria-hidden="true">← </span>Back to orders
+      </Link>
       <div className="flex flex-wrap items-center gap-3">
         <h2 id="order-h" className="text-2xl font-semibold tracking-tight">
           Order {order.number}
@@ -119,6 +122,10 @@ export async function OrdersContent({
   const nextHref = page.data?.nextCursor ? `${here}?${ordersQuery(sp, page.data.nextCursor)}` : null;
   const orders = page.data?.orders ?? [];
   const selected = selectedId ? orders.find((o) => o.id === selectedId) : undefined;
+  // Back to the same page of the same filtered list, with no order open.
+  const backQuery = new URLSearchParams(filterQuery);
+  if (cursor) backQuery.append("cursor", cursor);
+  const backHref = `${here}${backQuery.size ? `?${backQuery}` : ""}`;
 
   return (
     <>
@@ -135,7 +142,7 @@ export async function OrdersContent({
         </a>
       </header>
 
-      <details open={filtersActive} className="rounded-lg border border-line bg-surface">
+      <details open={filtersActive} className={`rounded-lg border border-line bg-surface ${selected ? "hidden lg:block" : ""}`}>
         <summary className="cursor-pointer px-4 py-3 text-sm font-medium">{filtersActive ? "Filters (applied)" : "Filters"}</summary>
         <OrdersFilters storeId={storeId} values={values} />
       </details>
@@ -153,7 +160,7 @@ export async function OrdersContent({
         </p>
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
-          <div className="overflow-hidden rounded-lg border border-line bg-surface">
+          <div className={`overflow-hidden rounded-lg border border-line bg-surface ${selected ? "hidden lg:block" : ""}`}>
             <h2 className="sr-only">Order list, newest first</h2>
             <ul>
               {orders.map((order) => (
@@ -176,11 +183,11 @@ export async function OrdersContent({
               </span>
             </nav>
           </div>
-          <div className={selected ? "order-first lg:order-none" : ""}>
+          <div>
             {selected ? (
-              <Detail order={selected} storeId={storeId} timeZone={timezone} />
+              <Detail order={selected} storeId={storeId} timeZone={timezone} backHref={backHref} />
             ) : (
-              <p className="rounded-lg border border-dashed border-control p-6 text-sm text-muted">
+              <p className="hidden rounded-lg border border-dashed border-control p-6 text-sm text-muted lg:block">
                 {selectedId ? "That order is not on this page. Pick one from the list." : "Select an order to see its details here."}
               </p>
             )}
