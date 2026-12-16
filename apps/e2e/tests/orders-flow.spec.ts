@@ -16,17 +16,24 @@ test("sign in, filter the orders, export the CSV", async ({ page }) => {
   // The signed-in owner sees their stores and opens the first one's orders.
   await expect(page.getByRole("heading", { name: "Your stores" })).toBeVisible();
   await page.getByRole("link", { name: "View orders" }).first().click();
-  await expect(page.getByRole("table")).toBeVisible();
+  const list = page.getByRole("list").filter({ has: page.getByRole("link", { name: /On hold|Pending|Processing|Shipped|Completed|Cancelled|Refunded|Failed/ }) });
+  await expect(list.first()).toBeVisible();
 
-  // Filter to one small status, so the export is short.
+  // Filter to one small status, so the export is short. The filters sit in a collapsed panel.
+  await page.getByText("Filters", { exact: true }).click();
   await page.getByLabel("On hold").check();
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page).toHaveURL(/status=ON_HOLD/);
-  const rows = page.getByRole("table").locator("tbody tr");
+  const rows = page.getByRole("main").locator("ul > li > a");
   await expect(rows.first()).toBeVisible();
-  const statusCells = await rows.locator("td:nth-child(3)").allTextContents();
-  expect(statusCells.length).toBeGreaterThan(0);
-  expect(new Set(statusCells.map((t) => t.trim())).size).toBe(1); // every visible order has the same status
+  const texts = await rows.allTextContents();
+  expect(texts.length).toBeGreaterThan(0);
+  for (const t of texts) expect(t).toContain("On hold"); // every visible order has the same status
+
+  // Opening a row shows its detail beside the list, and keeps the filter in the URL.
+  await rows.first().click();
+  await expect(page.getByRole("heading", { name: /^Order \d+$/ })).toBeVisible();
+  await expect(page).toHaveURL(/status=ON_HOLD.*order=/);
 
   // The export honours the same filter: header row, then only ON_HOLD orders.
   const download = page.waitForEvent("download");
@@ -43,4 +50,87 @@ test("sign in, filter the orders, export the CSV", async ({ page }) => {
 test("a signed-out visitor cannot read orders or export", async ({ request }) => {
   const res = await request.get("http://localhost:4000/stores/00000000-0000-7000-8000-000000000000/orders/export.csv");
   expect(res.status()).toBe(401);
+});
+
+test("the order list is a short, day-grouped panel that scrolls on its own", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(EMAIL);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: /sign in|log in/i }).click();
+  await expect(page.getByRole("heading", { name: "Your stores" })).toBeVisible();
+  await page.getByRole("link", { name: "View orders" }).first().click();
+  await expect(page.getByText("Filters", { exact: true })).toBeVisible(); // the orders page, not the stores list still on screen
+  const rows = page.getByRole("main").locator("ul > li > a");
+  await expect(rows.first()).toBeVisible();
+
+  // One short page, not the API's default of 50.
+  const count = await rows.count();
+  expect(count).toBeGreaterThan(1);
+  expect(count).toBeLessThanOrEqual(25);
+
+  // Grouped by the store's day, newest first, with a count per day.
+  const days = page.getByRole("main").locator("section[aria-label] > h3");
+  await expect(days.first()).toBeVisible();
+  const perDay = await days.locator("span:last-child").allTextContents();
+  expect(perDay.map(Number).reduce((a, b) => a + b, 0)).toBe(count);
+
+  // The page stays about one screen tall: the list is a panel with its own scrollbar, so the detail beside it stays in view.
+  const { doc, view, panelScrolls } = await page.evaluate(() => {
+    const panel = document.querySelector("main section[aria-label]")!.parentElement!;
+    return {
+      doc: document.documentElement.scrollHeight,
+      view: window.innerHeight,
+      panelScrolls: panel.scrollHeight > panel.clientHeight,
+    };
+  });
+  expect(doc).toBeLessThanOrEqual(view * 1.5);
+  expect(panelScrolls).toBe(true);
+
+  // Scrolling the list does not scroll the page, and the pagination controls stay in view.
+  await rows.last().scrollIntoViewIfNeeded();
+  await expect(page.getByRole("navigation", { name: "Pagination" })).toBeInViewport();
+  await expect(page.getByRole("banner")).toBeInViewport();
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the top bar fits, and an opened order replaces the list until you go back", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(EMAIL);
+    await page.getByLabel("Password").fill(PASSWORD);
+    await page.getByRole("button", { name: /sign in|log in/i }).click();
+    await expect(page.getByRole("heading", { name: "Your stores" })).toBeVisible();
+    await page.getByRole("link", { name: "View orders" }).first().click();
+    await expect(page.getByText("Filters", { exact: true })).toBeVisible();
+
+    // The top bar: nothing is cut off or pushed past the right edge, and the page does not scroll sideways.
+    const width = page.viewportSize()!.width;
+    const bar = page.getByRole("banner");
+    for (const name of ["Orders", "Sync", "Assistant", "Billing"]) {
+      const box = await bar.getByRole("link", { name, exact: true }).boundingBox();
+      expect(box, name).not.toBeNull();
+      expect(box!.x + box!.width, `${name} fits`).toBeLessThanOrEqual(width);
+    }
+    const sync = await bar.getByRole("link", { name: /Woo|Synced|sync|Waiting/i }).first().boundingBox();
+    expect(sync!.x + sync!.width, "sync chip fits").toBeLessThanOrEqual(width);
+    const signOut = await bar.getByRole("button", { name: "Sign out" }).boundingBox();
+    expect(signOut!.x + signOut!.width, "sign out fits").toBeLessThanOrEqual(width);
+    expect(signOut!.height, "sign out is one line").toBeLessThan(40);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+    // Opening an order shows its detail where you can see it, not above a list you are scrolled down in.
+    const rows = page.getByRole("main").locator("ul > li > a");
+    await rows.nth(5).scrollIntoViewIfNeeded();
+    await rows.nth(5).click();
+    const heading = page.getByRole("heading", { name: /^Order \d+$/ });
+    await expect(heading).toBeVisible();
+    await expect(heading).toBeInViewport();
+    await expect(rows.first()).toBeHidden(); // the list steps aside on a phone
+
+    // Back returns to the list with the filters kept.
+    await page.getByRole("link", { name: "Back to orders" }).click();
+    await expect(rows.first()).toBeVisible();
+    await expect(heading).toBeHidden();
+  });
 });

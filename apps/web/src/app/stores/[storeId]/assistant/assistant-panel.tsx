@@ -34,12 +34,12 @@ function FailureNote({ failure }: { failure: Failure }) {
 const button = "rounded-md border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700";
 const field = "w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700";
 
-export function AssistantPanel({ storeId }: { storeId: string }) {
+export function AssistantPanel({ storeId, initialOrder = "" }: { storeId: string; initialOrder?: string }) {
   const base = `/api/stores/${encodeURIComponent(storeId)}`;
   return (
     <>
       <SummarySection base={base} />
-      <ReplySection base={base} />
+      <ReplySection base={base} initialOrder={initialOrder} />
     </>
   );
 }
@@ -79,8 +79,8 @@ function SummarySection({ base }: { base: string }) {
   );
 }
 
-function ReplySection({ base }: { base: string }) {
-  const [orderNumber, setOrderNumber] = useState("");
+function ReplySection({ base, initialOrder }: { base: string; initialOrder: string }) {
+  const [orderNumber, setOrderNumber] = useState(initialOrder);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);

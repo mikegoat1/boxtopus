@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeWebhookHealth, formatAgo, summarizeSync } from "./woo-status";
+import { describeSyncChip, describeWebhookHealth, formatAgo, summarizeSync } from "./woo-status";
 
 const NOW = new Date("2026-12-14T12:00:00.000Z");
 const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString();
@@ -71,5 +71,31 @@ describe("summarizeSync", () => {
     expect(summarizeSync("replay", { attempted: 3, processed: 2, skipped: 0, failed: 1, busy: 0, gaveUp: 0 })).toBe("Retried 3 events: 2 applied, 1 still failing.");
     expect(summarizeSync("replay", { attempted: 0, processed: 0, skipped: 0, failed: 0, busy: 0, gaveUp: 0 })).toBe("Nothing to retry.");
     expect(summarizeSync("replay", { attempted: 0, processed: 0, skipped: 0, failed: 0, busy: 0, gaveUp: 2 })).toBe("Nothing to retry. 2 events have failed too many times and need a look.");
+  });
+});
+
+describe("describeSyncChip: the short sync status for the top bar", () => {
+  const ok = { configured: true, lastReceivedAt: ago(5 * MIN) };
+
+  it("is ok and says how long ago the last webhook or sync was", () => {
+    expect(describeSyncChip({ webhook: ok, lastSyncedAt: ago(2 * HOUR), failedEvents: 0 }, NOW)).toEqual({ level: "ok", label: "Synced 5 minutes ago" });
+  });
+
+  it("uses the newer of the last webhook and the last sync", () => {
+    expect(describeSyncChip({ webhook: { configured: true, lastReceivedAt: ago(3 * HOUR) }, lastSyncedAt: ago(10 * MIN), failedEvents: 0 }, NOW).label).toBe("Synced 10 minutes ago");
+  });
+
+  it("warns, in words, when events failed", () => {
+    expect(describeSyncChip({ webhook: ok, lastSyncedAt: null, failedEvents: 1 }, NOW)).toEqual({ level: "warn", label: "1 sync problem" });
+    expect(describeSyncChip({ webhook: ok, lastSyncedAt: null, failedEvents: 3 }, NOW).label).toBe("3 sync problems");
+  });
+
+  it("warns when nothing has arrived for over a day", () => {
+    expect(describeSyncChip({ webhook: { configured: true, lastReceivedAt: ago(2 * DAY) }, lastSyncedAt: null, failedEvents: 0 }, NOW)).toEqual({ level: "warn", label: "No sync for 2 days" });
+  });
+
+  it("is info when WooCommerce is not connected or nothing has arrived yet", () => {
+    expect(describeSyncChip({ webhook: { configured: false, lastReceivedAt: null }, lastSyncedAt: null, failedEvents: 0 }, NOW)).toEqual({ level: "info", label: "Woo not connected" });
+    expect(describeSyncChip({ webhook: { configured: true, lastReceivedAt: null }, lastSyncedAt: null, failedEvents: 0 }, NOW)).toEqual({ level: "info", label: "Waiting for first sync" });
   });
 });

@@ -21,7 +21,7 @@ export function OrdersFilters({ storeId, values }: { storeId: string; values: Fi
   const action = `/stores/${encodeURIComponent(storeId)}/orders`;
   const input = "rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700";
   return (
-    <form method="get" action={action} className="flex flex-col gap-4 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+    <form method="get" action={action} className="flex flex-col gap-4 border-t border-line p-4">
       <div className="flex flex-col gap-1">
         <label htmlFor="q" className="text-sm font-medium">
           Search
@@ -57,7 +57,7 @@ export function OrdersFilters({ storeId, values }: { storeId: string; values: Fi
       </div>
 
       <div className="flex items-center gap-3">
-        <button type="submit" className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">
+        <button type="submit" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-fg">
           Apply filters
         </button>
         <Link href={action} className="text-sm underline underline-offset-4">
