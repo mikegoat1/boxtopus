@@ -52,6 +52,46 @@ test("a signed-out visitor cannot read orders or export", async ({ request }) =>
   expect(res.status()).toBe(401);
 });
 
+test("the order list is a short, day-grouped panel that scrolls on its own", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(EMAIL);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: /sign in|log in/i }).click();
+  await expect(page.getByRole("heading", { name: "Your stores" })).toBeVisible();
+  await page.getByRole("link", { name: "View orders" }).first().click();
+  await expect(page.getByText("Filters", { exact: true })).toBeVisible(); // the orders page, not the stores list still on screen
+  const rows = page.getByRole("main").locator("ul > li > a");
+  await expect(rows.first()).toBeVisible();
+
+  // One short page, not the API's default of 50.
+  const count = await rows.count();
+  expect(count).toBeGreaterThan(1);
+  expect(count).toBeLessThanOrEqual(25);
+
+  // Grouped by the store's day, newest first, with a count per day.
+  const days = page.getByRole("main").locator("section[aria-label] > h3");
+  await expect(days.first()).toBeVisible();
+  const perDay = await days.locator("span:last-child").allTextContents();
+  expect(perDay.map(Number).reduce((a, b) => a + b, 0)).toBe(count);
+
+  // The page stays about one screen tall: the list is a panel with its own scrollbar, so the detail beside it stays in view.
+  const { doc, view, panelScrolls } = await page.evaluate(() => {
+    const panel = document.querySelector("main section[aria-label]")!.parentElement!;
+    return {
+      doc: document.documentElement.scrollHeight,
+      view: window.innerHeight,
+      panelScrolls: panel.scrollHeight > panel.clientHeight,
+    };
+  });
+  expect(doc).toBeLessThanOrEqual(view * 1.5);
+  expect(panelScrolls).toBe(true);
+
+  // Scrolling the list does not scroll the page, and the pagination controls stay in view.
+  await rows.last().scrollIntoViewIfNeeded();
+  await expect(page.getByRole("navigation", { name: "Pagination" })).toBeInViewport();
+  await expect(page.getByRole("banner")).toBeInViewport();
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

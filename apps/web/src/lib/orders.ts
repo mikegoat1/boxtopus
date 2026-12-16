@@ -36,7 +36,12 @@ export function getStore(storeId: string) {
   return apiGet(`/stores/${encodeURIComponent(storeId)}`, StoreSchema);
 }
 
+/** A short page keeps the list readable; the API's own default is 50. Set here, never read from the URL. */
+export const ORDERS_PAGE_SIZE = 25;
+
 export function getOrdersPage(storeId: string, query: URLSearchParams) {
-  const qs = query.toString();
+  const paged = new URLSearchParams(query);
+  paged.set("limit", String(ORDERS_PAGE_SIZE));
+  const qs = paged.toString();
   return apiGet(`/stores/${encodeURIComponent(storeId)}/orders${qs ? `?${qs}` : ""}`, OrdersSchema);
 }

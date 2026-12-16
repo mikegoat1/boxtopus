@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { formatDateTime, formatMoney, orderHref, ordersQuery } from "@/lib/format";
+import { formatDateTime, formatMoney, formatTime, groupByDay, orderHref, ordersQuery } from "@/lib/format";
 import { getOrdersPage, getStore, type OrderRow } from "@/lib/orders";
 import { OrdersFilters, statusLabel } from "./orders-filters";
 
@@ -29,16 +29,16 @@ function ListRow({ order, href, selected, timeZone }: { order: OrderRow; href: s
         href={href}
         scroll={false}
         aria-current={selected ? "true" : undefined}
-        className={`flex items-center gap-3 border-b border-line border-l-4 px-4 py-3 ${selected ? "border-l-accent bg-accent-soft" : "border-l-transparent hover:bg-accent-soft/50"}`}
+        className={`flex items-center gap-3 border-b border-line border-l-4 px-3 py-2 ${selected ? "border-l-accent bg-accent-soft" : "border-l-transparent hover:bg-accent-soft/50"}`}
       >
         <span className="min-w-0 flex-1">
-          <span className="block font-medium tabular-nums">
+          <span className="block truncate font-medium tabular-nums">
             {order.number} <span className="font-normal">· {order.customer.name ?? "No name"}</span>
           </span>
-          <span className="block text-sm text-muted">{formatDateTime(order.placedAt, timeZone)}</span>
+          <span className="block text-xs text-muted tabular-nums">{formatTime(order.placedAt, timeZone)}</span>
         </span>
         <StatusBadge status={order.status} />
-        <span className="w-20 text-right tabular-nums">{formatMoney(order.totalCents, order.currency)}</span>
+        <span className="w-[4.5rem] text-right text-sm tabular-nums">{formatMoney(order.totalCents, order.currency)}</span>
       </Link>
     </li>
   );
@@ -160,14 +160,24 @@ export async function OrdersContent({
         </p>
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
-          <div className={`overflow-hidden rounded-lg border border-line bg-surface ${selected ? "hidden lg:block" : ""}`}>
+          <div className={`flex-col overflow-hidden rounded-lg border border-line bg-surface lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100dvh-5.5rem)] ${selected ? "hidden lg:flex" : "flex"}`}>
             <h2 className="sr-only">Order list, newest first</h2>
-            <ul>
-              {orders.map((order) => (
-                <ListRow key={order.id} order={order} href={orderHref(here, filterQuery, order.id, cursor)} selected={order.id === selected?.id} timeZone={timezone} />
+            <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+              {groupByDay(orders, timezone).map((group) => (
+                <section key={group.key} aria-label={group.label}>
+                  <h3 className="flex items-baseline justify-between border-b border-line bg-background px-3 py-1.5 text-xs font-medium text-muted lg:sticky lg:top-0 lg:z-[1]">
+                    <span>{group.label}</span>
+                    <span className="tabular-nums">{group.orders.length}</span>
+                  </h3>
+                  <ul>
+                    {group.orders.map((order) => (
+                      <ListRow key={order.id} order={order} href={orderHref(here, filterQuery, order.id, cursor)} selected={order.id === selected?.id} timeZone={timezone} />
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
-            <nav aria-label="Pagination" className="flex items-center justify-between px-4 py-3 text-sm">
+            </div>
+            <nav aria-label="Pagination" className="flex shrink-0 items-center justify-between border-t border-line px-3 py-2 text-sm">
               <span className="text-muted">{orders.length} on this page</span>
               <span className="flex gap-4">
                 {cursor ? (
@@ -183,7 +193,7 @@ export async function OrdersContent({
               </span>
             </nav>
           </div>
-          <div>
+          <div className="lg:sticky lg:top-[4.5rem]">
             {selected ? (
               <Detail order={selected} storeId={storeId} timeZone={timezone} backHref={backHref} />
             ) : (
