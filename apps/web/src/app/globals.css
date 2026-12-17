@@ -14,6 +14,8 @@
   --accent: #2451c8;
   --accent-fg: #ffffff;
   --accent-soft: #e9eefb;
+  /* Tells the browser to draw its own scrollbars, form controls and autofill in the matching theme. */
+  color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -60,4 +62,69 @@ textarea {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* The nav scrolls sideways on a phone, which would cut off a ring drawn outside the link, so draw it inside. */
+.nav-link:focus-visible {
+  outline-offset: -2px;
+}
+
+/*
+ * Shared control styles, so every page's buttons and fields look the same. In the components layer, so a utility class
+ * on an element (width, margin) still wins. Primary is the accent; everything else is the quiet outlined button.
+ */
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0.375rem;
+    border: 1px solid var(--control-border);
+    background: var(--surface);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--accent-soft);
+  }
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-fg);
+    padding: 0.5rem 1rem;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 88%, var(--foreground));
+  }
+  .field {
+    width: 100%;
+    border-radius: 0.375rem;
+    border: 1px solid var(--control-border);
+    background: var(--surface);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .field::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  /* On a phone: inputs are 16px (iOS Safari zooms the page when a smaller one is focused) and controls are 44px tall. */
+  @media (max-width: 639px) {
+    .btn,
+    .field {
+      min-height: 2.75rem;
+    }
+    .field {
+      font-size: 1rem;
+    }
+  }
 }

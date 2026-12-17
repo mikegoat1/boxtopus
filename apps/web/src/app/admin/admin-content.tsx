@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import { LogoutButton } from "../logout-button";
 import { getSession, getStoreMembers } from "@/lib/api";
 
 /**
@@ -13,23 +12,20 @@ export async function AdminContent() {
   const owned = session.stores.filter((s) => s.role === "OWNER");
 
   const header = (
-    <div className="flex items-center justify-between gap-4">
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        Signed in as <strong>{session.user.email}</strong>
-      </p>
-      <LogoutButton />
-    </div>
+    <p className="text-sm text-muted">
+      Signed in as <strong>{session.user.email}</strong>
+    </p>
   );
 
   if (owned.length === 0) {
     return (
       <>
         {header}
-        <section aria-labelledby="forbidden" className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <section aria-labelledby="forbidden" className="rounded-lg border border-line bg-surface p-4">
           <h2 id="forbidden" className="font-medium">
             Owners only
           </h2>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="mt-1 text-sm text-muted">
             The admin area is for store owners. You are staff
             {session.stores.length > 0 ? ` at ${session.stores.map((s) => s.name).join(", ")}` : ""}.
           </p>
@@ -51,14 +47,14 @@ export async function AdminContent() {
           {members === null ? (
             <p className="text-sm text-red-600 dark:text-red-400">Could not load this store&apos;s team.</p>
           ) : (
-            <ul className="flex flex-col divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+            <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-surface">
               {members.map((m) => (
                 <li key={m.userId} className="flex items-center justify-between gap-4 px-4 py-2 text-sm">
                   <span>
                     {m.name ?? m.email}
-                    {m.name ? <span className="text-zinc-500"> · {m.email}</span> : null}
+                    {m.name ? <span className="text-muted"> · {m.email}</span> : null}
                   </span>
-                  <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium dark:bg-zinc-900">{m.role}</span>
+                  <span className="rounded-full border border-line bg-background px-2.5 py-0.5 text-xs font-medium">{m.role}</span>
                 </li>
               ))}
             </ul>

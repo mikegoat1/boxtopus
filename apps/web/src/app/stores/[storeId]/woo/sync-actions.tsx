@@ -30,21 +30,30 @@ export function SyncActions({ storeId, canSync, hasFailures }: { storeId: string
     }
   }
 
-  const button = "rounded-md border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700";
+  const button = "btn";
+  const primary = "btn btn-primary";
+  // Why a button is off, as text: a title is invisible on a phone and unreachable on a disabled button.
+  const reasons = [!canSync && "Sync now needs the REST API key: save it under Connection below.", !hasFailures && "There are no failed events to retry."].filter(Boolean);
+  const describedBy = reasons.length > 0 ? "sync-hint" : undefined;
   return (
     <section aria-labelledby="actions" className="flex flex-col gap-3">
       <h2 id="actions" className="text-lg font-medium">
         Catch up
       </h2>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">Boxtopus also does this on its own every few minutes. Use these if you do not want to wait.</p>
+      <p className="text-sm text-muted">Boxtopus also does this on its own every few minutes. Use these if you do not want to wait.</p>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => run("reconcile")} disabled={running !== null || !canSync} className={button} title={canSync ? undefined : "Save the REST API key first"}>
+        <button type="button" onClick={() => run("reconcile")} disabled={running !== null || !canSync} className={primary} aria-describedby={canSync ? undefined : "sync-hint"}>
           {running === "reconcile" ? "Syncing…" : "Sync now"}
         </button>
-        <button type="button" onClick={() => run("replay")} disabled={running !== null || !hasFailures} className={button}>
+        <button type="button" onClick={() => run("replay")} disabled={running !== null || !hasFailures} className={button} aria-describedby={hasFailures ? undefined : "sync-hint"}>
           {running === "replay" ? "Retrying…" : "Retry failed events"}
         </button>
       </div>
+      {describedBy ? (
+        <p id="sync-hint" className="text-sm text-muted">
+          {reasons.join(" ")}
+        </p>
+      ) : null}
       <p role="status" aria-live="polite" className={`text-sm ${message?.ok ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300"}`}>
         {message?.text}
       </p>

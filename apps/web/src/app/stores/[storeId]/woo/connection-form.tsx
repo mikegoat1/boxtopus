@@ -11,7 +11,7 @@ interface Props {
   restConfigured: boolean;
 }
 
-const input = "w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700";
+const input = "field";
 
 export function ConnectionForm({ storeId, webhookPath, siteUrl, webhookConfigured, restConfigured }: Props) {
   const router = useRouter();
@@ -62,13 +62,13 @@ export function ConnectionForm({ storeId, webhookPath, siteUrl, webhookConfigure
         Connection
       </h2>
 
-      <div className="rounded-lg border border-zinc-200 p-4 text-sm dark:border-zinc-800">
+      <div className="rounded-lg border border-line bg-surface p-4 text-sm">
         <p className="font-medium">1. Add the webhook in WooCommerce</p>
-        <p className="mt-1 text-zinc-600 dark:text-zinc-400">
+        <p className="mt-1 text-muted">
           Settings, Advanced, Webhooks, Add webhook. Topic: <code>Order created</code> and again for <code>Order updated</code>. Delivery URL: your Boxtopus API address plus
         </p>
-        <p className="mt-2 break-all rounded bg-zinc-100 px-2 py-1 font-mono text-xs dark:bg-zinc-900">{webhookPath}</p>
-        <p className="mt-2 text-zinc-600 dark:text-zinc-400">Use the same secret you save below.</p>
+        <p className="mt-2 break-all rounded border border-line bg-background px-2 py-1 font-mono text-xs">{webhookPath}</p>
+        <p className="mt-2 text-muted">Use the same secret you save below.</p>
       </div>
 
       <form onSubmit={save} className="flex flex-col gap-4" autoComplete="off">
@@ -77,14 +77,14 @@ export function ConnectionForm({ storeId, webhookPath, siteUrl, webhookConfigure
           <input name="siteUrl" type="url" inputMode="url" placeholder="https://shop.example.com" defaultValue={siteUrl ?? ""} className={input} />
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">Webhook secret {webhookConfigured ? <span className="font-normal text-zinc-500">(saved; type to replace)</span> : null}</span>
+          <span className="font-medium">Webhook secret {webhookConfigured ? <span className="font-normal text-muted">(saved; type to replace)</span> : null}</span>
           <input name="webhookSecret" type="password" autoComplete="new-password" className={input} />
         </label>
-        <fieldset className="flex flex-col gap-4 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <fieldset className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4">
           <legend className="px-1 text-sm font-medium">
-            REST API key {restConfigured ? <span className="font-normal text-zinc-500">(saved; type to replace)</span> : null}
+            REST API key {restConfigured ? <span className="font-normal text-muted">(saved; type to replace)</span> : null}
           </legend>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">Create it in WooCommerce under Settings, Advanced, REST API, with Read permission. It lets Boxtopus catch up on orders a webhook missed.</p>
+          <p className="text-sm text-muted">Create it in WooCommerce under Settings, Advanced, REST API, with Read permission. It lets Boxtopus catch up on orders a webhook missed.</p>
           <label className="flex flex-col gap-1 text-sm">
             <span>Consumer key</span>
             <input name="consumerKey" type="password" autoComplete="new-password" className={input} />
@@ -96,7 +96,7 @@ export function ConnectionForm({ storeId, webhookPath, siteUrl, webhookConfigure
         </fieldset>
 
         <div className="flex items-center gap-4">
-          <button type="submit" disabled={pending} className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900">
+          <button type="submit" disabled={pending} className="btn btn-primary">
             {pending ? "Saving…" : "Save connection"}
           </button>
           <p role="status" aria-live="polite" className={`text-sm ${message?.ok ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300"}`}>

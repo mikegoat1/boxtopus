@@ -11,7 +11,7 @@ export default function LoginPage() {
       <BrandMark size={72} className="text-accent" />
       <h1 className="text-2xl font-semibold tracking-tight">Log in to Boxtopus</h1>
       {/* useSearchParams() (for ?next=) must sit inside a Suspense boundary under Cache Components. */}
-      <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
+      <Suspense fallback={<p className="text-muted">Loading…</p>}>
         <LoginForm />
       </Suspense>
     </main>

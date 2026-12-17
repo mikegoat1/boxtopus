@@ -161,7 +161,8 @@ test.describe("on a phone", () => {
     expect(sync!.x + sync!.width, "sync chip fits").toBeLessThanOrEqual(width);
     const signOut = await bar.getByRole("button", { name: "Sign out" }).boundingBox();
     expect(signOut!.x + signOut!.width, "sign out fits").toBeLessThanOrEqual(width);
-    expect(signOut!.height, "sign out is one line").toBeLessThan(40);
+    // One line of text in a 44px touch target. Wrapped onto two lines it would be about 60px.
+    expect(signOut!.height, "sign out is one line").toBeLessThan(52);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
     // Opening an order shows its detail where you can see it, not above a list you are scrolled down in.

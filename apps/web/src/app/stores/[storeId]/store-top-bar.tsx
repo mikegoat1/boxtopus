@@ -30,7 +30,7 @@ export async function StoreTopBar({ params }: { params: Promise<{ storeId: strin
         {chip ? (
           <Link
             href={`/stores/${encodeURIComponent(storeId)}/woo`}
-            className="flex min-w-0 items-center gap-2 rounded-md border border-control px-3 py-1.5 text-sm"
+            className="flex min-w-0 items-center gap-2 rounded-md border border-control px-3 py-1.5 text-sm max-sm:min-h-11"
             title="WooCommerce sync status"
           >
             <span className={`size-2 shrink-0 rounded-full ${DOT[chip.level]}`} aria-hidden="true" />
