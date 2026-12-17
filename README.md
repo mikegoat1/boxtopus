@@ -108,7 +108,7 @@ After signing in, `/stores` lists your stores and `/stores/<id>/orders` shows th
 - API: `GET /stores/:storeId/orders`, `/orders/export.csv`, `/orders/:orderId`. The store always comes from the URL plus a membership check; another store's order id is a 404 identical to a missing one.
 - Request logs record the path only, never the query string, because the search box can hold a customer's name or email.
 
-Indexes were added after measuring: see [docs/performance.md](docs/performance.md) for the before/after numbers. Not built yet: line items and addresses in the order detail pane (the orders API does not return them yet) and write-back to WooCommerce.
+Indexes were added after measuring: see [docs/performance.md](docs/performance.md) for the before/after numbers. The order detail pane shows the line items, the ship-to address and a subtotal-to-total breakdown (the address is shop-supplied JSON, read defensively and shown as plain text). Not built yet: write-back to WooCommerce.
 
 ## WooCommerce sync
 

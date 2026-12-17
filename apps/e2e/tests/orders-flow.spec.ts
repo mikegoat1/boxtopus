@@ -92,6 +92,51 @@ test("the order list is a short, day-grouped panel that scrolls on its own", asy
   await expect(page.getByRole("banner")).toBeInViewport();
 });
 
+test("an opened order shows its line items, ship-to address and a breakdown that adds up", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(EMAIL);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: /sign in|log in/i }).click();
+  await expect(page.getByRole("heading", { name: "Your stores" })).toBeVisible();
+  await page.getByRole("link", { name: "View orders" }).first().click();
+  await expect(page.getByText("Filters", { exact: true })).toBeVisible(); // the orders page, not the stores list still on screen
+  await page.getByRole("main").locator("ul > li > a").first().click();
+
+  const heading = page.getByRole("heading", { name: /^Order \d+$/ });
+  await expect(heading).toBeVisible();
+  const number = (await heading.textContent())!.replace("Order ", "").trim();
+
+  // Line items: a real table, named after the order, with at least one item row.
+  const items = page.getByRole("table", { name: `Items in order ${number}` });
+  await expect(items).toBeVisible();
+  const itemRows = items.locator("tbody tr");
+  expect(await itemRows.count()).toBeGreaterThan(0);
+  await expect(items.getByRole("columnheader", { name: "Qty" })).toBeVisible();
+
+  // Ship to: a labelled address block with at least a street and a country line.
+  const shipTo = page.getByRole("region", { name: "Ship to" });
+  await expect(shipTo).toBeVisible();
+  await expect(shipTo.locator("address span").first()).not.toHaveText("");
+
+  // The breakdown adds up to the total shown in the header: subtotal - discount + shipping + tax = total.
+  const totals = page.getByRole("region", { name: "Order totals" });
+  const money = (text: string) => Math.round(Number(text.replace(/[^0-9.]/g, "")) * 100);
+  const read = async (label: string) => {
+    const row = totals.locator("div", { has: page.getByText(label, { exact: true }) }).last();
+    return money((await row.locator("dd").textContent()) ?? "");
+  };
+  const subtotal = await read("Subtotal");
+  const shipping = await read("Shipping");
+  const tax = await read("Tax");
+  const total = await read("Total");
+  const discount = (await totals.getByText("Discount", { exact: true }).count()) ? await read("Discount") : 0;
+  expect(subtotal - discount + shipping + tax).toBe(total);
+
+  // And the item totals add up to the subtotal.
+  const lineTotals = await itemRows.locator("td:last-child").allTextContents();
+  expect(lineTotals.map(money).reduce((a, b) => a + b, 0)).toBe(subtotal);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
