@@ -30,10 +30,41 @@ const OrdersSchema = z.object({
 export type OrderRow = z.infer<typeof OrdersSchema>["orders"][number];
 export type OrdersPage = z.infer<typeof OrdersSchema>;
 
+const OrderDetailSchema = z.object({
+  order: z.object({
+    id: z.string(),
+    number: z.string(),
+    shippedAt: z.string().nullable(),
+    currency: z.string(),
+    subtotalCents: z.number().int(),
+    discountCents: z.number().int(),
+    shippingCents: z.number().int(),
+    taxCents: z.number().int(),
+    totalCents: z.number().int(),
+    // Shop-supplied JSON: kept as unknown here and read defensively by formatAddress.
+    shippingAddress: z.unknown(),
+    items: z.array(
+      z.object({
+        id: z.string(),
+        sku: z.string().nullable(),
+        name: z.string(),
+        quantity: z.number().int(),
+        unitPriceCents: z.number().int(),
+        totalCents: z.number().int(),
+      }),
+    ),
+  }),
+});
+export type OrderDetail = z.infer<typeof OrderDetailSchema>["order"];
+
 export const ORDER_STATUSES = ["PENDING", "PROCESSING", "ON_HOLD", "SHIPPED", "COMPLETED", "CANCELLED", "REFUNDED", "FAILED"] as const;
 
 export function getStore(storeId: string) {
   return apiGet(`/stores/${encodeURIComponent(storeId)}`, StoreSchema);
+}
+
+export function getOrderDetail(storeId: string, orderId: string) {
+  return apiGet(`/stores/${encodeURIComponent(storeId)}/orders/${encodeURIComponent(orderId)}`, OrderDetailSchema);
 }
 
 /** A short page keeps the list readable; the API's own default is 50. Set here, never read from the URL. */
