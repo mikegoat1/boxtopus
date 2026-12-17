@@ -87,6 +87,7 @@ function ReplySection({ base, initialOrder }: { base: string; initialOrder: stri
   const [draft, setDraft] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure>(null);
   const [copied, setCopied] = useState(false);
+  const incomplete = !orderNumber.trim() || !message.trim();
 
   async function run(event: React.FormEvent) {
     event.preventDefault();
@@ -139,10 +140,17 @@ function ReplySection({ base, initialOrder }: { base: string; initialOrder: stri
           What the shopper wrote
           <textarea value={message} onChange={(e) => setMessage(e.target.value)} required maxLength={4000} rows={5} className={field} />
         </label>
-        <div>
-          <button type="submit" disabled={busy || !orderNumber.trim() || !message.trim()} className={primaryButton}>
-            {busy ? "Drafting…" : "Draft a reply"}
-          </button>
+        <div className="flex flex-col gap-2">
+          <div>
+            <button type="submit" disabled={busy || incomplete} className={primaryButton} aria-describedby={!busy && incomplete ? "draft-hint" : undefined}>
+              {busy ? "Drafting…" : "Draft a reply"}
+            </button>
+          </div>
+          {!busy && incomplete ? (
+            <p id="draft-hint" className="text-sm text-muted">
+              Enter the order number and what the shopper wrote to turn this on.
+            </p>
+          ) : null}
         </div>
       </form>
       <FailureNote failure={failure} />

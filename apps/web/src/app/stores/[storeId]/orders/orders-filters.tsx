@@ -19,7 +19,8 @@ export interface FilterValues {
  */
 export function OrdersFilters({ storeId, values }: { storeId: string; values: FilterValues }) {
   const action = `/stores/${encodeURIComponent(storeId)}/orders`;
-  const input = "rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700";
+  const input = "field";
+  const dateInput = "field w-auto";
   return (
     <form method="get" action={action} className="flex flex-col gap-4 border-t border-line p-4">
       <div className="flex flex-col gap-1">
@@ -46,18 +47,18 @@ export function OrdersFilters({ storeId, values }: { storeId: string; values: Fi
           <label htmlFor="from" className="text-sm font-medium">
             From
           </label>
-          <input id="from" name="from" type="date" defaultValue={values.from} className={input} />
+          <input id="from" name="from" type="date" defaultValue={values.from} className={dateInput} />
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor="to" className="text-sm font-medium">
             To (inclusive)
           </label>
-          <input id="to" name="to" type="date" defaultValue={values.to} className={input} />
+          <input id="to" name="to" type="date" defaultValue={values.to} className={dateInput} />
         </div>
       </div>
 
       <div className="flex items-center gap-3">
-        <button type="submit" className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-fg">
+        <button type="submit" className="btn btn-primary">
           Apply filters
         </button>
         <Link href={action} className="text-sm underline underline-offset-4">

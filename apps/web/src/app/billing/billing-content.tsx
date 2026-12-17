@@ -2,15 +2,8 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/api";
 import { getBillingStatus } from "@/lib/billing";
 import { checkoutNotice, describeBilling } from "@/lib/billing-view";
+import { StatusBanner } from "@/components/status-banner";
 import { BillingActions } from "./billing-actions";
-
-const TONE = {
-  ok: "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100",
-  warn: "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100",
-  info: "border-line bg-surface text-foreground",
-} as const;
-// The mark is text, so meaning never depends on colour alone.
-const MARK = { ok: "OK", warn: "Check", info: "Info" } as const;
 
 export async function BillingContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const here = "/billing";
@@ -47,13 +40,7 @@ export async function BillingContent({ searchParams }: { searchParams: Promise<R
         </p>
       ) : null}
 
-      <section aria-labelledby="plan" className={`rounded-lg border p-4 ${TONE[view.level]}`}>
-        <h2 id="plan" className="font-medium">
-          <span className="mr-2 rounded bg-black/10 px-1.5 py-0.5 text-xs font-semibold uppercase dark:bg-white/15">{MARK[view.level]}</span>
-          {view.title}
-        </h2>
-        <p className="mt-1 text-sm">{view.detail}</p>
-      </section>
+      <StatusBanner id="plan" level={view.level} title={view.title} detail={view.detail} />
 
       <BillingActions action={view.action} />
     </>

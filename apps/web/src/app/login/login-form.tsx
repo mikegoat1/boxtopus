@@ -70,9 +70,11 @@ export function LoginForm() {
           className="field"
         />
       </div>
-      <p role="alert" className="min-h-5 text-sm text-red-700 dark:text-red-300">
-        {error}
-      </p>
+      {error ? (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+          {error}
+        </p>
+      ) : null}
       <button
         type="submit"
         disabled={pending}

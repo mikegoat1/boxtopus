@@ -4,17 +4,9 @@ import { formatDateTime } from "@/lib/format";
 import { getStore } from "@/lib/orders";
 import { getWooStatus } from "@/lib/woo";
 import { describeWebhookHealth, formatAgo } from "@/lib/woo-status";
+import { StatusBanner } from "@/components/status-banner";
 import { ConnectionForm } from "./connection-form";
 import { SyncActions } from "./sync-actions";
-
-const TONE = {
-  ok: "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100",
-  warn: "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100",
-  info: "border-line bg-surface text-foreground",
-} as const;
-
-// The mark is text, so meaning never depends on colour alone.
-const MARK = { ok: "OK", warn: "Check", info: "Info" } as const;
 
 export async function WooContent({ params }: { params: Promise<{ storeId: string }> }) {
   const { storeId } = await params;
@@ -46,13 +38,7 @@ export async function WooContent({ params }: { params: Promise<{ storeId: string
         <p className="text-sm text-muted">{name}</p>
       </header>
 
-      <section aria-labelledby="health" className={`rounded-lg border p-4 ${TONE[health.level]}`}>
-        <h2 id="health" className="font-medium">
-          <span className="mr-2 rounded bg-black/10 px-1.5 py-0.5 text-xs font-semibold uppercase dark:bg-white/15">{MARK[health.level]}</span>
-          {health.title}
-        </h2>
-        <p className="mt-1 text-sm">{health.detail}</p>
-      </section>
+      <StatusBanner id="health" level={health.level} title={health.title} detail={health.detail} />
 
       <section aria-labelledby="status">
         <h2 id="status" className="mb-2 text-lg font-medium">

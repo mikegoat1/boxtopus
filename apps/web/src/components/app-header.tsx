@@ -27,7 +27,7 @@ export function AppHeader({ current }: { current: (typeof ITEMS)[number]["key"] 
               key={item.key}
               href={item.href}
               aria-current={item.key === current ? "page" : undefined}
-              className={`shrink-0 rounded-md px-3 py-2 text-sm ${item.key === current ? "bg-accent-soft font-medium text-foreground" : "text-muted hover:text-foreground"}`}
+              className={`nav-link shrink-0 rounded-md px-3 py-2 text-sm max-sm:py-3 ${item.key === current ? "bg-accent-soft font-medium text-accent" : "text-muted hover:text-foreground"}`}
             >
               {item.label}
             </Link>
