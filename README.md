@@ -2,7 +2,7 @@
 
 Order-operations dashboard for small online stores: WooCommerce sync, search/filter/CSV export, Stripe subscriptions, "your order shipped" emails, and an AI assistant for daily summaries and reply drafts. Several stores, each with owners and staff, share one database and are kept apart by the API.
 
-![The orders page filtered to On hold: orders grouped by day on the left, the selected order on the right](docs/images/orders-filtered.png)
+![The orders page filtered to On hold: orders grouped by day on the left, the selected order on the right, with its items, ship-to address and totals](docs/images/orders-filtered.png)
 
 **Status (2026-12-15):** built and tested locally: auth and tenant isolation, the orders dashboard with CSV export, WooCommerce sync, Stripe subscriptions and the shipped-order email, the AI assistant, tests with coverage floors and CI, and Docker images. **Not done:** an actual deployment (Dockerfiles and a Cloud Run + Neon deploy script and runbook exist, but nothing has been deployed), and nothing has been run against real Stripe, Resend, Anthropic, Bedrock or a real WooCommerce shop. Texting (Twilio) was dropped from scope; shipping notices are email only. See [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
@@ -91,12 +91,12 @@ Tests run against a separate `boxtopus_test` database: `pnpm --filter @boxtopus/
 After signing in, `/stores` lists your stores and `/stores/<id>/orders` shows that store's orders, newest first. Both OWNER and STAFF can use it.
 
 <p>
-  <img src="docs/images/orders-split-view.png" alt="Orders in light mode: the list grouped by day beside the selected order's details" width="49%">
+  <img src="docs/images/orders-split-view.png" alt="Orders in light mode: the list grouped by day beside the selected order's items, ship-to address and totals" width="49%">
   <img src="docs/images/orders-split-view-dark.png" alt="The same screen in dark mode" width="49%">
 </p>
 <p>
   <img src="docs/images/orders-phone-list.png" alt="The orders list on a phone, with the top bar and the sync status" width="24%">
-  <img src="docs/images/orders-phone-detail.png" alt="An opened order on a phone, with a Back to orders button" width="24%">
+  <img src="docs/images/orders-phone-detail.png" alt="An opened order on a phone, with a Back to orders button, then its items, ship-to address and totals" width="24%">
 </p>
 
 *Screenshots are the seeded demo data (fake customers) on a local build. The top bar shows the WooCommerce sync status; it reads "Woo not connected" here because the demo store has no live shop.*
