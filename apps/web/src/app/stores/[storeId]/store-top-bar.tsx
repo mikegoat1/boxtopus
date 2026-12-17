@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getStore } from "@/lib/orders";
 import { getWooStatus } from "@/lib/woo";
 import { describeSyncChip } from "@/lib/woo-status";
+import { BrandMark } from "@/components/brand/boxtopus-logo";
 import { LogoutButton } from "../../logout-button";
 import { TopNav } from "./top-nav";
 
@@ -19,8 +20,10 @@ export async function StoreTopBar({ params }: { params: Promise<{ storeId: strin
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-surface">
       <div className="mx-auto flex w-full max-w-[100rem] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 sm:h-14 sm:flex-nowrap sm:gap-x-4 sm:px-6 sm:py-0">
-        <Link href="/stores" className="shrink-0 font-semibold tracking-tight">
-          Boxtopus
+        <Link href="/stores" className="flex shrink-0 items-center gap-2 font-semibold tracking-tight">
+          <BrandMark size={36} strokeWidth={5} className="text-accent" />
+          {/* Words hidden on a phone to leave room for the sync chip; screen readers still get them. */}
+          <span className="sr-only sm:not-sr-only">Boxtopus</span>
         </Link>
         <TopNav storeId={storeId} />
         <span className="flex-1" />
