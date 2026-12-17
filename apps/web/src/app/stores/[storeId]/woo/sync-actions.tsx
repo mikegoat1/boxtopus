@@ -30,15 +30,16 @@ export function SyncActions({ storeId, canSync, hasFailures }: { storeId: string
     }
   }
 
-  const button = "rounded-md border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700";
+  const button = "btn";
+  const primary = "btn btn-primary";
   return (
     <section aria-labelledby="actions" className="flex flex-col gap-3">
       <h2 id="actions" className="text-lg font-medium">
         Catch up
       </h2>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">Boxtopus also does this on its own every few minutes. Use these if you do not want to wait.</p>
+      <p className="text-sm text-muted">Boxtopus also does this on its own every few minutes. Use these if you do not want to wait.</p>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => run("reconcile")} disabled={running !== null || !canSync} className={button} title={canSync ? undefined : "Save the REST API key first"}>
+        <button type="button" onClick={() => run("reconcile")} disabled={running !== null || !canSync} className={primary} title={canSync ? undefined : "Save the REST API key first"}>
           {running === "reconcile" ? "Syncing…" : "Sync now"}
         </button>
         <button type="button" onClick={() => run("replay")} disabled={running !== null || !hasFailures} className={button}>

@@ -40,7 +40,7 @@ export function BillingActions({ action }: { action: "subscribe" | "manage" | "n
         Billing actions
       </h2>
       <div>
-        <button type="button" onClick={go} disabled={busy} className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700">
+        <button type="button" onClick={go} disabled={busy} className={action === "subscribe" ? "btn btn-primary" : "btn"}>
           {busy ? copy.busy : copy.label}
         </button>
       </div>

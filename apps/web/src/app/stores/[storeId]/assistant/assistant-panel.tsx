@@ -31,8 +31,9 @@ function FailureNote({ failure }: { failure: Failure }) {
   );
 }
 
-const button = "rounded-md border border-zinc-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700";
-const field = "w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700";
+const button = "btn";
+const primaryButton = "btn btn-primary";
+const field = "field";
 
 export function AssistantPanel({ storeId, initialOrder = "" }: { storeId: string; initialOrder?: string }) {
   const base = `/api/stores/${encodeURIComponent(storeId)}`;
@@ -70,8 +71,8 @@ function SummarySection({ base }: { base: string }) {
       </div>
       <FailureNote failure={failure} />
       {summary ? (
-        <div className="rounded-lg border border-zinc-300 p-3 text-sm dark:border-zinc-700">
-          <p className="mb-1 text-xs text-zinc-500">AI-written from today&apos;s order numbers ({summary.date}). Check it before relying on it.</p>
+        <div className="rounded-lg border border-line bg-surface p-3 text-sm">
+          <p className="mb-1 text-xs text-muted">AI-written from today&apos;s order numbers ({summary.date}). Check it before relying on it.</p>
           <p className="whitespace-pre-wrap">{summary.text}</p>
         </div>
       ) : null}
@@ -139,7 +140,7 @@ function ReplySection({ base, initialOrder }: { base: string; initialOrder: stri
           <textarea value={message} onChange={(e) => setMessage(e.target.value)} required maxLength={4000} rows={5} className={field} />
         </label>
         <div>
-          <button type="submit" disabled={busy || !orderNumber.trim() || !message.trim()} className={button}>
+          <button type="submit" disabled={busy || !orderNumber.trim() || !message.trim()} className={primaryButton}>
             {busy ? "Drafting…" : "Draft a reply"}
           </button>
         </div>

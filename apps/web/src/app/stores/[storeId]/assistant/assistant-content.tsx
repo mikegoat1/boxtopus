@@ -22,9 +22,9 @@ export async function AssistantContent({ params, searchParams }: { params: Promi
           </Link>
         </p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight">Assistant</h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">{store.data.store.name}</p>
+        <p className="text-sm text-muted">{store.data.store.name}</p>
       </header>
-      <p className="rounded-lg border border-zinc-300 bg-zinc-50 p-3 text-sm dark:border-zinc-700 dark:bg-zinc-900">
+      <p className="rounded-lg border border-line bg-surface p-3 text-sm">
         The assistant only writes drafts. Nothing is ever sent for you: read each draft, edit it, and send it yourself. It sees this store&apos;s data only.
       </p>
       <AssistantPanel storeId={storeId} initialOrder={initialOrder} />
