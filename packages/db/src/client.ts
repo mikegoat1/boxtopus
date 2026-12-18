@@ -19,6 +19,11 @@ export type Db = ReturnType<typeof createPrismaClient>;
 export function createPrismaClient(connectionString: string, options: CreateClientOptions = {}) {
   const adapter = new PrismaPg({
     connectionString,
+    // PrismaPg sends some Date values as offset-free UTC timestamps. Set the
+    // session zone before the pool lends each connection to a caller.
+    onConnect: async (client) => {
+      await client.query("SET TIME ZONE 'UTC'");
+    },
     max: options.max ?? 10,
     connectionTimeoutMillis: options.connectionTimeoutMillis ?? 5_000,
     idleTimeoutMillis: options.idleTimeoutMillis ?? 30_000,
