@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { createPrismaClient } from "@boxtopus/db";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { dispatchNotifications } from "../src/modules/notifications/dispatch.js";
@@ -9,7 +10,7 @@ import { processEvent } from "../src/modules/woo/process.js";
 import { useTestApp } from "./helpers/app.js";
 import { createWorld } from "./helpers/factories.js";
 import { FakeNotifier } from "./helpers/fake-notifier.js";
-import { TEST_SECRETS_KEY } from "./test-env.js";
+import { TEST_SECRETS_KEY, testDatabaseUrl } from "./test-env.js";
 import { wooOrder } from "./fixtures/woo-order.js";
 
 /** Woo GMT timestamps ("2026-12-14T10:00:00"), relative to the real clock so the "recent" guard behaves. */
@@ -218,6 +219,40 @@ describe("shipped notifier: enqueued with the order change, sent by a dispatcher
       expect(second).toMatchObject({ sent: 0 });
       expect(firstResult).toMatchObject({ sent: 1 });
       expect(notifier.sent).toHaveLength(1);
+    });
+
+    it("preserves lease timestamps even when PostgreSQL defaults to Pacific time", async () => {
+      const { alice, storeA } = await createWorld(ctx.db);
+      await subscribe(alice.id);
+      await shipOrder(storeA.id);
+      const [row] = await notifications();
+      const url = new URL(testDatabaseUrl());
+      url.searchParams.set("options", "-c timezone=America/Los_Angeles");
+      const db = createPrismaClient(url.toString(), { max: 1 });
+      try {
+        // Exercise the ORM write path and the SQL lease comparison across both DST offsets.
+        for (const iso of ["2026-01-15T12:00:00.000Z", "2026-07-15T12:00:00.000Z"]) {
+          const claimedAt = new Date(iso);
+          await db.notification.update({
+            where: { id: row!.id },
+            data: { status: "SENDING", claimedAt },
+          });
+          // Compare the persisted instant directly, without converting back through the adapter.
+          const [stored] = await db.$queryRaw<[{ epoch: number }]>`
+            SELECT (extract(epoch FROM claimed_at) * 1000)::float8 AS epoch
+            FROM notifications WHERE id = ${row!.id}::uuid
+          `;
+          expect(stored.epoch).toBe(claimedAt.getTime());
+        }
+        await db.notification.update({
+          where: { id: row!.id },
+          data: { claimedAt: new Date(Date.now() - 10 * MIN) },
+        });
+        const result = await dispatchNotifications(db, new FakeNotifier(), { leaseMs: 5 * MIN });
+        expect(result.sent).toBe(1);
+      } finally {
+        await db.$disconnect();
+      }
     });
 
     it("take over a row whose dispatcher died (lease expired), but leave a fresh claim alone", async () => {

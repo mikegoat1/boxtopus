@@ -14,3 +14,4 @@ allowBuilds:
 # Pin to 19.3.3 instead of relaxing the policy. Remove this override after 2026-12-15.
 overrides:
   "@types/react": 19.3.3
+  "@prisma/config>effect": 3.22.1
