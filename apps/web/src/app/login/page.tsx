@@ -1,9 +1,17 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { BrandMark } from "@/components/brand/boxtopus-logo";
+import { demoLogin } from "@/lib/demo-login";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Log in · Boxtopus" };
+
+/** Waits for a request, so DEMO_LOGIN is read when the server runs and not baked in at build time. */
+async function LoginSection() {
+  await connection();
+  return <LoginForm demo={demoLogin(process.env)} />;
+}
 
 export default function LoginPage() {
   return (
@@ -12,7 +20,7 @@ export default function LoginPage() {
       <h1 className="text-2xl font-semibold tracking-tight">Log in to Boxtopus</h1>
       {/* useSearchParams() (for ?next=) must sit inside a Suspense boundary under Cache Components. */}
       <Suspense fallback={<p className="text-muted">Loading…</p>}>
-        <LoginForm />
+        <LoginSection />
       </Suspense>
     </main>
   );

@@ -2,9 +2,11 @@
 
 Order-operations dashboard for small online stores: WooCommerce sync, search/filter/CSV export, Stripe subscriptions, "your order shipped" emails, and an AI assistant for daily summaries and reply drafts. Several stores, each with owners and staff, share one database and are kept apart by the API.
 
+**[Open the live demo](https://boxtopus-web-598244505740.us-central1.run.app/login)** and choose **Open the demo**, or sign in with `owner1@boxtopus.test` / `boxtopus-local-dev`. The data is fake. The first load can take a few seconds while the server wakes up.
+
 ![The orders page filtered to On hold: orders grouped by day on the left, the selected order on the right, with its items, ship-to address and totals](docs/images/orders-filtered.png)
 
-**Status (2026-12-15):** built and tested locally: auth and tenant isolation, the orders dashboard with CSV export, WooCommerce sync, Stripe subscriptions and the shipped-order email, the AI assistant, tests with coverage floors and CI, and Docker images. **Not done:** an actual deployment (Dockerfiles and a Cloud Run + Neon deploy script and runbook exist, but nothing has been deployed), and nothing has been run against real Stripe, Resend, Anthropic, Bedrock or a real WooCommerce shop. Texting (Twilio) was dropped from scope; shipping notices are email only. See [docs/CHANGELOG.md](docs/CHANGELOG.md).
+**Status (2026-12-23):** deployed as a demo on Google Cloud Run and Neon. Built and tested locally: auth and tenant isolation, the orders dashboard with CSV export, WooCommerce sync, Stripe subscriptions and the shipped-order email, the AI assistant, tests with coverage floors and CI, and Docker images. **Not done:** nothing has been run against real Stripe, Resend, Anthropic, Bedrock or a real WooCommerce shop. Texting (Twilio) was dropped from scope; shipping notices are email only. See [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ## How it fits together
 
@@ -143,9 +145,9 @@ Host-neutral images, built from the repo root. Nothing here is tied to a hosting
 - `Dockerfile.api`: the API (Node 26, runs as the non-root `node` user, `/health/live` healthcheck). `--target migrate` builds a separate one-shot image that runs `prisma migrate deploy`; run it as the release step before the new API starts, so the API image never carries the Prisma CLI.
 - `Dockerfile.web`: the Next.js app. `API_URL` is a **build argument** because Next compiles the `/api/*` rewrite into the build: `docker build -f Dockerfile.web --build-arg API_URL=https://api.example.com -t boxtopus-web .`. Changing the API address means rebuilding this image.
 - Configuration is environment variables only (see `.env.example`). With `NODE_ENV=production` the API refuses to start on placeholder secrets, a missing `ALLOWED_ORIGINS`, local-address origins, test-mode Stripe keys or the mock AI provider.
-- **A cheap demo deployment (Google Cloud Run + Neon, about $0)** is written up in [docs/deploy-cloud-run.md](docs/deploy-cloud-run.md), with a script that is a dry run unless you pass `--apply` (`deploy/cloud-run/deploy.sh`). It has not been run against real Google Cloud or Neon yet. Set `LOG_FORMAT=gcp` to get Cloud Logging's field names.
+- **A cheap demo deployment (Google Cloud Run + Neon, about $0)** is written up in [docs/deploy-cloud-run.md](docs/deploy-cloud-run.md), with a script that is a dry run unless you pass `--apply` (`deploy/cloud-run/deploy.sh`). The live demo runs this way. Set `LOG_FORMAT=gcp` to get Cloud Logging's field names.
 - Run one API instance for now: the AI rate limiter is in memory, and the Woo and notification background jobs would otherwise run once per instance (the database claims make that safe, just wasteful).
-- Checked locally on 2026-12-15: both images build; the API refuses placeholder secrets, then reports `/health/ready` OK against the local Postgres; the web image serves `/login` and proxies `/api/*` to the API container; the migrate image reports "No pending migrations" on the test database. Not verified: any real host, TLS, or a deploy.
+- Checked locally on 2026-12-15: both images build; the API refuses placeholder secrets, then reports `/health/ready` OK against the local Postgres; the web image serves `/login` and proxies `/api/*` to the API container; the migrate image reports "No pending migrations" on the test database. The first real deploy was on 2026-12-22.
 
 ## Tests and CI
 - `pnpm test` runs the API tests (real Postgres, needs `pnpm db:up`) and the web unit tests. `pnpm test:coverage` adds a coverage report and fails if coverage drops below the floors in each `vitest.config.ts` (set just under the 2026-12-15 baseline: API 92% statements / 86% branches, web lib 83%). `pnpm lint` and `pnpm typecheck` cover every package.
@@ -160,7 +162,7 @@ Because it is destructive, it refuses to run unless **all** of these hold: `ALLO
 
 ### Local logins
 
-Every seeded user can log in with the password `boxtopus-local-dev`. This is public on purpose: those accounts only exist in a local dev database, because the seed refuses to run anywhere else.
+Every seeded user can log in with the password `boxtopus-local-dev`. This is public on purpose: the accounts exist only in seeded databases of fake data (your local one and the live demo). Never connect a real shop to a database seeded this way. The login page shows the `owner1` login when the web app runs with `DEMO_LOGIN=1`.
 
 | Email | Role |
 |---|---|

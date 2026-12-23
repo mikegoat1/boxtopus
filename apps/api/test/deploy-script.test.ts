@@ -122,6 +122,7 @@ describe("deploy.sh", () => {
     expect(api).toContain("ALLOWED_ORIGINS=https://boxtopus-web-123456789.us-central1.run.app");
     expect(api).toContain("--port 4000");
     expect(web).toContain("--port 3000");
+    expect(web).toContain("DEMO_LOGIN=1"); // the login page shows the public demo login
     const webBuild = calls.find((c) => c.includes("cloudbuild.web.yaml")) ?? "";
     expect(webBuild).toContain("_API_URL=https://boxtopus-api-123456789.us-central1.run.app");
   });

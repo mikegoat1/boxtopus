@@ -128,7 +128,7 @@ echo "== 9. Build and deploy the web app (API address baked in)"
 run gcloud builds submit . --config deploy/cloud-run/cloudbuild.web.yaml --substitutions "_IMAGE_WEB=${IMAGE_WEB},_API_URL=${API_URL}" --project "$PROJECT_ID"
 run gcloud run deploy "$WEB_SERVICE" --image "$IMAGE_WEB" --region "$REGION" --port 3000 \
   --min-instances 0 --max-instances 1 --memory 1Gi --cpu 1 --cpu-boost --allow-unauthenticated \
-  --set-env-vars "NODE_ENV=production" --project "$PROJECT_ID"
+  --set-env-vars "NODE_ENV=production,DEMO_LOGIN=${DEMO_LOGIN:-1}" --project "$PROJECT_ID"
 
 if [ "$APPLY" = "1" ]; then
   if ! service_has_url "$WEB_SERVICE" "$WEB_URL"; then

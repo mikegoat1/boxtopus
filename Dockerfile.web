@@ -16,6 +16,10 @@ RUN pnpm --filter @boxtopus/web build
 
 FROM node:26-slim AS run
 ENV NODE_ENV=production
+# Pages rendered on the server call the API directly and read API_URL when they run, so this stage needs it too.
+# Without it they fall back to localhost:4000 and every signed-in page fails, while /api/* (baked in above) still works.
+ARG API_URL
+ENV API_URL=${API_URL}
 RUN npm install -g pnpm@12.28.0
 WORKDIR /repo
 COPY --from=build --chown=node:node /repo /repo
