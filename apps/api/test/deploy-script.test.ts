@@ -14,15 +14,27 @@ const REPO_ROOT = resolve(import.meta.dirname, "../../..");
 let dir: string;
 let logFile: string;
 
-function writeFakeGcloud(opts: { webUrl?: string } = {}) {
+// Cloud Run gives every service TWO valid addresses: the predictable one (name-PROJECTNUMBER.region.run.app) and an older
+// hashed one (name-hash-uc.a.run.app). `status.url` returns the hashed one (seen on the real boxtopus-api, 2026-12-20), while
+// the run.googleapis.com/urls annotation lists both. The fake mirrors that, so a script that trusts status.url fails here.
+const PREDICTED_API = "https://boxtopus-api-123456789.us-central1.run.app";
+const PREDICTED_WEB = "https://boxtopus-web-123456789.us-central1.run.app";
+const HASHED_API = "https://boxtopus-api-abc123xyz-uc.a.run.app";
+const HASHED_WEB = "https://boxtopus-web-abc123xyz-uc.a.run.app";
+
+function writeFakeGcloud(opts: { apiUrls?: string[]; webUrls?: string[] } = {}) {
   const bin = join(dir, "bin");
   mkdirSync(bin, { recursive: true });
+  const apiUrls = JSON.stringify(opts.apiUrls ?? [PREDICTED_API, HASHED_API]);
+  const webUrls = JSON.stringify(opts.webUrls ?? [PREDICTED_WEB, HASHED_WEB]);
   const fake = `#!/usr/bin/env bash
 echo "$*" >> "${logFile}"
 case "$*" in
   "projects describe"*) echo 123456789 ;;
-  *"run services describe boxtopus-api"*) echo "https://boxtopus-api-123456789.us-central1.run.app" ;;
-  *"run services describe boxtopus-web"*) echo "${opts.webUrl ?? "https://boxtopus-web-123456789.us-central1.run.app"}" ;;
+  *"run services describe boxtopus-api"*"run.googleapis.com/urls"*) echo '${apiUrls}' ;;
+  *"run services describe boxtopus-web"*"run.googleapis.com/urls"*) echo '${webUrls}' ;;
+  *"run services describe boxtopus-api"*"status.url"*) echo "${HASHED_API}" ;;
+  *"run services describe boxtopus-web"*"status.url"*) echo "${HASHED_WEB}" ;;
   *"artifacts repositories describe"*) exit 1 ;;
 esac
 exit 0
@@ -122,10 +134,35 @@ describe("deploy.sh", () => {
     expect(text).not.toMatch(/secrets create|postgres(ql)?:\/\//);
   });
 
-  it("stops if Cloud Run's address is not the one it predicted", () => {
-    const fake = writeFakeGcloud({ webUrl: "https://boxtopus-web-xyz-uc.a.run.app" });
+  it("accepts the predicted address even though status.url reports the older hashed one (real Cloud Run behaviour)", () => {
+    const { status, out, calls } = runScript(["--apply"], { PROJECT_ID: "demo-proj" });
+    expect(status, out).toBe(0);
+    expect(out).not.toMatch(/Stop:|ALLOWED_ORIGINS would be wrong/);
+    expect(calls.some((c) => c.includes("cloudbuild.web.yaml"))).toBe(true);
+    expect(calls.some((c) => c.startsWith("run deploy boxtopus-web"))).toBe(true);
+  });
+
+  it("stops before building the web app if the API's real addresses do not include the predicted one", () => {
+    const fake = writeFakeGcloud({ apiUrls: [HASHED_API] });
+    const { status, out, calls } = runScript(["--apply"], { PROJECT_ID: "demo-proj" }, fake);
+    expect(status).toBe(1);
+    expect(out).toContain(PREDICTED_API);
+    expect(out).toMatch(/ALLOWED_ORIGINS/);
+    expect(calls.some((c) => c.includes("cloudbuild.web.yaml"))).toBe(false);
+    expect(calls.some((c) => c.startsWith("run deploy boxtopus-web"))).toBe(false);
+  });
+
+  it("matches an address exactly: a longer lookalike address does not count", () => {
+    const fake = writeFakeGcloud({ apiUrls: [`${PREDICTED_API}.evil.example`, HASHED_API] });
+    const { status } = runScript(["--apply"], { PROJECT_ID: "demo-proj" }, fake);
+    expect(status).toBe(1);
+  });
+
+  it("stops after the web deploy if the web app's real addresses do not include the predicted one", () => {
+    const fake = writeFakeGcloud({ webUrls: [HASHED_WEB] });
     const { status, out } = runScript(["--apply"], { PROJECT_ID: "demo-proj" }, fake);
     expect(status).toBe(1);
+    expect(out).toContain(PREDICTED_WEB);
     expect(out).toMatch(/ALLOWED_ORIGINS/);
   });
 });

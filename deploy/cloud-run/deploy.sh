@@ -43,6 +43,22 @@ run() {
   if [ "$APPLY" = "1" ]; then "$@"; fi
 }
 
+# Cloud Run gives every service TWO valid addresses: the predictable one (name-PROJECTNUMBER.region.run.app, which this script
+# builds from the project number) and an older hashed one (name-hash-uc.a.run.app). `status.url` returns only ONE of them, and
+# it can be the hashed one, so comparing against it wrongly stopped the first real deploy (2026-12-20). The
+# run.googleapis.com/urls annotation lists both, as a JSON array, so ask whether the address we rely on is among them.
+# The match includes the surrounding quotes, so a longer address that merely starts with ours does not count.
+service_urls() {
+  gcloud run services describe "$1" --region "$REGION" --project "$PROJECT_ID" \
+    --format "value(metadata.annotations['run.googleapis.com/urls'])"
+}
+service_has_url() { # service name, address we assumed
+  case "$(service_urls "$1")" in
+    *"\"$2\""*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 if [ "$APPLY" = "1" ]; then echo "== APPLY mode: changes WILL be made in project $PROJECT_ID ($REGION)"; else echo "== DRY RUN: nothing will be changed. Re-run with --apply to do it."; fi
 
 # Read-only: the project number makes Cloud Run's address predictable, so the API can be told the web address (and the web
@@ -100,9 +116,8 @@ run gcloud run deploy "$API_SERVICE" --image "$IMAGE_API" --region "$REGION" --p
 
 echo "== 8. Check Cloud Run gave the addresses we predicted (the web build and the CORS allowlist depend on them)"
 if [ "$APPLY" = "1" ]; then
-  actual_api="$(gcloud run services describe "$API_SERVICE" --region "$REGION" --project "$PROJECT_ID" --format 'value(status.url)')"
-  if [ "$actual_api" != "$API_URL" ]; then
-    echo "API address is $actual_api but this script assumed $API_URL. Stop: the web build and ALLOWED_ORIGINS would be wrong." >&2
+  if ! service_has_url "$API_SERVICE" "$API_URL"; then
+    echo "Cloud Run does not list $API_URL as an address of $API_SERVICE (it lists: $(service_urls "$API_SERVICE")). Stop: the web build and ALLOWED_ORIGINS would be wrong." >&2
     exit 1
   fi
 else
@@ -116,9 +131,8 @@ run gcloud run deploy "$WEB_SERVICE" --image "$IMAGE_WEB" --region "$REGION" --p
   --set-env-vars "NODE_ENV=production" --project "$PROJECT_ID"
 
 if [ "$APPLY" = "1" ]; then
-  actual_web="$(gcloud run services describe "$WEB_SERVICE" --region "$REGION" --project "$PROJECT_ID" --format 'value(status.url)')"
-  if [ "$actual_web" != "$WEB_URL" ]; then
-    echo "Web address is $actual_web but ALLOWED_ORIGINS was set to $WEB_URL. Update the API's ALLOWED_ORIGINS and APP_BASE_URL." >&2
+  if ! service_has_url "$WEB_SERVICE" "$WEB_URL"; then
+    echo "Cloud Run does not list $WEB_URL as an address of $WEB_SERVICE (it lists: $(service_urls "$WEB_SERVICE")). ALLOWED_ORIGINS was set to $WEB_URL: update the API's ALLOWED_ORIGINS and APP_BASE_URL." >&2
     exit 1
   fi
 fi
