@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import type { DemoLogin } from "@/lib/demo-login";
 import { safeNext } from "@/lib/safe-next";
 
 function messageFor(status: number): string {
@@ -11,23 +12,21 @@ function messageFor(status: number): string {
   return "Something went wrong. Please try again.";
 }
 
-export function LoginForm() {
+export function LoginForm({ demo }: { demo: DemoLogin | null }) {
   const router = useRouter();
   const params = useSearchParams();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function signIn(email: unknown, password: unknown) {
     setError(null);
     setPending(true);
-    const form = new FormData(event.currentTarget);
     try {
       // Same origin: Next forwards /api/* to the Express API, and the browser keeps the HttpOnly session cookie.
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: form.get("email"), password: form.get("password") }),
+        body: JSON.stringify({ email, password }),
       });
       if (res.ok) {
         router.replace(safeNext(params.get("next")));
@@ -40,6 +39,12 @@ export function LoginForm() {
     } finally {
       setPending(false);
     }
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void signIn(form.get("email"), form.get("password"));
   }
 
   return (
@@ -82,6 +87,23 @@ export function LoginForm() {
       >
         {pending ? "Signing in…" : "Sign in"}
       </button>
+      {demo ? (
+        <section aria-labelledby="demo-heading" className="mt-3 flex flex-col gap-3 border-t border-line pt-5 text-sm">
+          <h2 id="demo-heading" className="font-medium">
+            Just looking around?
+          </h2>
+          <p className="text-muted">This is a demo with made-up orders and customers. Use this login, or open it in one click.</p>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+            <dt className="text-muted">Email</dt>
+            <dd className="font-mono break-all select-all">{demo.email}</dd>
+            <dt className="text-muted">Password</dt>
+            <dd className="font-mono break-all select-all">{demo.password}</dd>
+          </dl>
+          <button type="button" disabled={pending} onClick={() => void signIn(demo.email, demo.password)} className="btn">
+            Open the demo
+          </button>
+        </section>
+      ) : null}
     </form>
   );
 }
