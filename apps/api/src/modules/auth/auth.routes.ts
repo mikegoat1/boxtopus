@@ -1,5 +1,6 @@
 import { Router } from "express";
-import type { Db } from "@boxtopus/db";
+import { checkDemoUser, DEMO_EMAIL } from "./demo.js";
+import { DEV_USER_PASSWORD, type Db } from "@boxtopus/db";
 import { HttpError } from "../../http/errors.js";
 import type { Limiters } from "../../http/rate-limit.js";
 import { getInput, validate } from "../../http/validate.js";
@@ -16,6 +17,16 @@ const loginSchemas = { body: LoginBody };
 export function authRouter(db: Db, config: AuthConfig, limiters: Limiters): Router {
   const router = Router();
 
+  if (config.demo) {
+    router.post("/auth/demo", limiters.loginPerIp, async (_req, res) => {
+      const user = await authenticate(db, DEMO_EMAIL, DEV_USER_PASSWORD);
+      if (!user) throw new HttpError(503, "demo_unavailable", "Demo unavailable");
+      await checkDemoUser(db, user);
+      setSessionCookie(res, await signSession(config, { userId: user.id, tokenVersion: user.tokenVersion }), config);
+      res.status(204).end();
+    });
+  }
+
   // Order: cheap per-IP cap first, then validate (so the email is normalized), then the per-IP+email cap.
   router.post("/auth/login", limiters.loginPerIp, validate(loginSchemas), limiters.loginPerEmail, async (_req, res) => {
     const { body } = getInput<typeof loginSchemas>(res);
@@ -31,7 +42,7 @@ export function authRouter(db: Db, config: AuthConfig, limiters: Limiters): Rout
   router.post("/auth/logout", async (req, res) => {
     const token = readSessionCookie(req, config);
     const claims = token ? await verifySession(config, token) : null;
-    if (claims) await revokeSessions(db, claims.userId, claims.tokenVersion);
+    if (claims && !config.demo) await revokeSessions(db, claims.userId, claims.tokenVersion);
     clearSessionCookie(res, config);
     res.status(204).end();
   });

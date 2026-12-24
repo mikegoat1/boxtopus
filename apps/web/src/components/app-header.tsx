@@ -1,3 +1,5 @@
+import { connection } from "next/server";
+import { Suspense } from "react";
 import Link from "next/link";
 import { BrandMark } from "@/components/brand/boxtopus-logo";
 import { LogoutButton } from "@/app/logout-button";
@@ -14,6 +16,12 @@ const ITEMS = [
  * be there, and Admin answers staff with a plain "Owners only".
  */
 export function AppHeader({ current }: { current: (typeof ITEMS)[number]["key"] }) {
+  return <Suspense fallback={null}><AccountHeader current={current} /></Suspense>;
+}
+
+async function AccountHeader({ current }: { current: (typeof ITEMS)[number]["key"] }) {
+  await connection();
+  const items = process.env["DEMO_LOGIN"] === "1" ? ITEMS.filter((item) => item.key === "stores") : ITEMS;
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-surface">
       <div className="mx-auto flex w-full max-w-[100rem] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 sm:h-14 sm:flex-nowrap sm:gap-x-4 sm:px-6 sm:py-0">
@@ -22,7 +30,7 @@ export function AppHeader({ current }: { current: (typeof ITEMS)[number]["key"] 
           <span className="sr-only sm:not-sr-only">Boxtopus</span>
         </Link>
         <nav aria-label="Account" className="-mx-2 order-last flex basis-full items-center gap-1 overflow-x-auto sm:order-none sm:mx-0 sm:basis-auto sm:overflow-visible">
-          {ITEMS.map((item) => (
+          {items.map((item) => (
             <Link
               key={item.key}
               href={item.href}

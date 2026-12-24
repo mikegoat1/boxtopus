@@ -5,6 +5,7 @@ export const SESSION_ISSUER = "boxtopus";
 export const SESSION_AUDIENCE = "boxtopus-api";
 
 export interface AuthConfig {
+  demo?: boolean;
   /** HS256 signing secret (at least 32 bytes, enforced by the env schema). */
   jwtSecret: string;
   nodeEnv: NodeEnv;

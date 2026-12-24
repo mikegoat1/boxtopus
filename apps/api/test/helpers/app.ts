@@ -17,6 +17,7 @@ export const TEST_ORIGIN = "http://localhost:3000";
 const RELAXED: LimitRule = { windowMs: 60_000, limit: 1_000_000 };
 
 export interface TestAppOptions {
+  demo?: boolean;
   nodeEnv?: NodeEnv;
   /** Override individual rate limits; anything not given is effectively unlimited. */
   limits?: { general?: LimitRule; loginPerIp?: LimitRule; loginPerEmail?: LimitRule; webhooks?: LimitRule };
@@ -49,6 +50,7 @@ export function useTestApp(options: TestAppOptions = {}): TestContext {
   let db: TestDb | undefined;
   let app: Express | undefined;
   const config = buildAuthConfig({ nodeEnv: options.nodeEnv ?? "test", jwtSecret: TEST_JWT_SECRET });
+  if (options.demo) config.demo = true;
   const limits: Limits = {
     general: options.limits?.general ?? RELAXED,
     loginPerIp: options.limits?.loginPerIp ?? RELAXED,

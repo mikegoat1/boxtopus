@@ -1,3 +1,4 @@
+import { demoOnly } from "./modules/auth/demo.js";
 import express, { type Express } from "express";
 import helmet from "helmet";
 import type { Db } from "@boxtopus/db";
@@ -69,6 +70,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(requestLogging(deps.logger));
   app.use(helmet());
   app.use(healthRouter(deps));
+  if (deps.config.demo) app.use(demoOnly);
   const { notifier } = deps;
   const kick = notifier
     ? () => void dispatchNotifications(deps.db, notifier).catch((err: unknown) => deps.logger.error({ err }, "notification dispatch failed"))
