@@ -1,3 +1,4 @@
+import { checkDemoUser } from "../modules/auth/demo.js";
 import type { RequestHandler } from "express";
 import type { Db } from "@boxtopus/db";
 import type { AuthConfig } from "../modules/auth/config.js";
@@ -24,6 +25,7 @@ export function requireAuth(db: Db, config: AuthConfig): RequestHandler {
     });
     if (!user || user.tokenVersion !== claims.tokenVersion) throw unauthorized();
 
+    if (config.demo) await checkDemoUser(db, user);
     res.locals["user"] = { id: user.id, email: user.email, name: user.name };
     next();
   };

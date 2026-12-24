@@ -31,7 +31,7 @@ function main(): void {
   let shuttingDown = false;
   const app = createApp({
     db,
-    config: buildAuthConfig({ nodeEnv: env.NODE_ENV, jwtSecret: env.JWT_SECRET }),
+    config: { ...buildAuthConfig({ nodeEnv: env.NODE_ENV, jwtSecret: env.JWT_SECRET }), demo: env.DEMO_LOGIN === "1" },
     logger,
     allowedOrigins: env.ALLOWED_ORIGINS,
     trustProxyHops: env.TRUST_PROXY_HOPS,
@@ -57,7 +57,7 @@ function main(): void {
 
   // Background catch-up with connected WooCommerce shops (webhooks alone can miss updates). 0 turns it off.
   const stopScheduler =
-    env.WOO_SYNC_INTERVAL_MINUTES > 0
+    env.DEMO_LOGIN !== "1" && env.WOO_SYNC_INTERVAL_MINUTES > 0
       ? startWooScheduler(
           { db, secretsKey: parseEncryptionKey(env.SECRETS_ENCRYPTION_KEY), allowPrivateHosts: env.NODE_ENV !== "production" },
           logger,
@@ -66,7 +66,7 @@ function main(): void {
       : () => undefined;
 
   // Retries failed sends and sends anything a webhook kick-off missed. Independent of the Woo job, so it runs even when that is off.
-  const stopSweep = notifier ? startNotificationSweep(db, notifier, logger, NOTIFICATION_SWEEP_MS) : () => undefined;
+  const stopSweep = notifier && env.DEMO_LOGIN !== "1" ? startNotificationSweep(db, notifier, logger, NOTIFICATION_SWEEP_MS) : () => undefined;
 
   // Express 5: listen errors (for example EADDRINUSE) arrive in the callback instead of being thrown.
   const server = app.listen(env.API_PORT, (error?: Error) => {

@@ -33,7 +33,7 @@ export function signSession(config: AuthConfig, claims: SessionClaims): Promise<
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(claims.userId)
     .setIssuer(SESSION_ISSUER)
-    .setAudience(SESSION_AUDIENCE)
+    .setAudience(config.demo ? "boxtopus-demo" : SESSION_AUDIENCE)
     .setIssuedAt()
     .setExpirationTime(`${config.sessionSeconds}s`)
     .sign(keyFor(config));
@@ -46,7 +46,7 @@ export async function verifySession(config: AuthConfig, token: string): Promise<
       // Pin the algorithm: never let the token choose how it is verified.
       algorithms: ["HS256"],
       issuer: SESSION_ISSUER,
-      audience: SESSION_AUDIENCE,
+      audience: config.demo ? "boxtopus-demo" : SESSION_AUDIENCE,
     });
     const parsed = ClaimsSchema.safeParse(payload);
     return parsed.success ? { userId: parsed.data.sub, tokenVersion: parsed.data.ver } : null;

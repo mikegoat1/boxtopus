@@ -2,7 +2,6 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import type { DemoLogin } from "@/lib/demo-login";
 import { safeNext } from "@/lib/safe-next";
 
 function messageFor(status: number): string {
@@ -12,7 +11,7 @@ function messageFor(status: number): string {
   return "Something went wrong. Please try again.";
 }
 
-export function LoginForm({ demo }: { demo: DemoLogin | null }) {
+export function LoginForm({ demo }: { demo: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const [error, setError] = useState<string | null>(null);
@@ -23,13 +22,13 @@ export function LoginForm({ demo }: { demo: DemoLogin | null }) {
     setPending(true);
     try {
       // Same origin: Next forwards /api/* to the Express API, and the browser keeps the HttpOnly session cookie.
-      const res = await fetch("/api/auth/login", {
+      const res = await fetch(demo ? "/api/auth/demo" : "/api/auth/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify(demo ? {} : { email, password }),
       });
       if (res.ok) {
-        router.replace(safeNext(params.get("next")));
+        router.replace(demo ? "/stores" : safeNext(params.get("next")));
         router.refresh();
         return;
       }
@@ -45,6 +44,19 @@ export function LoginForm({ demo }: { demo: DemoLogin | null }) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     void signIn(form.get("email"), form.get("password"));
+  }
+
+  if (demo) {
+    return (
+      <section className="flex w-full max-w-sm flex-col gap-4 text-center">
+        <p className="text-muted">Explore a sample store. Filter orders and open a receipt. All customers and orders are fictional.</p>
+        {error ? <p role="alert">{error}</p> : null}
+        <button type="button" disabled={pending} onClick={() => void signIn(null, null)} className="btn btn-primary">
+          {pending ? "Opening…" : "Open the demo"}
+        </button>
+        <p className="text-sm text-muted">Read-only access · No account needed</p>
+      </section>
+    );
   }
 
   return (
@@ -87,23 +99,6 @@ export function LoginForm({ demo }: { demo: DemoLogin | null }) {
       >
         {pending ? "Signing in…" : "Sign in"}
       </button>
-      {demo ? (
-        <section aria-labelledby="demo-heading" className="mt-3 flex flex-col gap-3 border-t border-line pt-5 text-sm">
-          <h2 id="demo-heading" className="font-medium">
-            Just looking around?
-          </h2>
-          <p className="text-muted">This is a demo with made-up orders and customers. Use this login, or open it in one click.</p>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-            <dt className="text-muted">Email</dt>
-            <dd className="font-mono break-all select-all">{demo.email}</dd>
-            <dt className="text-muted">Password</dt>
-            <dd className="font-mono break-all select-all">{demo.password}</dd>
-          </dl>
-          <button type="button" disabled={pending} onClick={() => void signIn(demo.email, demo.password)} className="btn">
-            Open the demo
-          </button>
-        </section>
-      ) : null}
     </form>
   );
 }

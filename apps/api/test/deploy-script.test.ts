@@ -118,6 +118,7 @@ describe("deploy.sh", () => {
     for (const deploy of [api, web]) expect(deploy).toContain("--max-instances 1");
     expect(api).toContain("NODE_ENV=production");
     expect(api).toContain("LOG_FORMAT=gcp");
+    expect(api).toContain("DEMO_LOGIN=1");
     expect(api).toContain("WOO_SYNC_INTERVAL_MINUTES=0");
     expect(api).toContain("ALLOWED_ORIGINS=https://boxtopus-web-123456789.us-central1.run.app");
     expect(api).toContain("--port 4000");

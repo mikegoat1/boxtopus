@@ -14,8 +14,9 @@ export async function StoreTopBar({ params }: { params: Promise<{ storeId: strin
   const store = await getStore(storeId);
   // Not signed in, or not a member: the page itself redirects or 404s, so the bar just stays out of the way.
   if (!store.data) return null;
-  const woo = await getWooStatus(storeId);
-  const chip = woo.data ? describeSyncChip(woo.data) : null;
+  const demo = process.env["DEMO_LOGIN"] === "1";
+  const woo = demo ? null : await getWooStatus(storeId);
+  const chip = woo?.data ? describeSyncChip(woo.data) : null;
 
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-surface">
@@ -25,7 +26,7 @@ export async function StoreTopBar({ params }: { params: Promise<{ storeId: strin
           {/* Words hidden on a phone to leave room for the sync chip; screen readers still get them. */}
           <span className="sr-only sm:not-sr-only">Boxtopus</span>
         </Link>
-        <TopNav storeId={storeId} />
+        {demo ? <span className="text-sm text-muted">Read-only demo</span> : <TopNav storeId={storeId} />}
         <span className="flex-1" />
         {chip ? (
           <Link

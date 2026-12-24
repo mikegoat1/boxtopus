@@ -67,8 +67,8 @@ a host) and point it at Neon:
 DATABASE_URL='<the Neon direct connection string>' ALLOW_DESTRUCTIVE_SEED=1 pnpm db:seed
 ```
 
-This creates the public demo logins from the README (`owner1@boxtopus.test` and the others, password `boxtopus-local-dev`).
-The script deploys the web app with `DEMO_LOGIN=1`, which shows the `owner1` login on the login page. Run it with `DEMO_LOGIN=0` to hide it.
+The seed creates fictional accounts. The public demo only permits the Tidepool Tees staff session.
+The demo deploy sets DEMO_LOGIN=1 on both services. Use only with a separate seeded database. The API accepts demo sessions for the single Tidepool Tees staff account and blocks operational routes and CSV export. Set DEMO_LOGIN=0 on both services for normal sign-in with a separate unseeded database.
 **Anyone who has the link can sign in as those users.** That is fine for fake data, and useful for a client click-through, but
 do not point real WooCommerce credentials at the demo.
 

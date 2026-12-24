@@ -10,6 +10,7 @@ const PLACEHOLDER_SECRET_PREFIX = "local-dev-only"; // the value committed in .e
 
 const EnvSchema = z
   .object({
+    DEMO_LOGIN: z.enum(["0", "1"]).default("0"),
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     API_PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
     DATABASE_URL: z.url(),

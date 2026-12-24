@@ -2,7 +2,7 @@
 
 Order-operations dashboard for small online stores: WooCommerce sync, search/filter/CSV export, Stripe subscriptions, "your order shipped" emails, and an AI assistant for daily summaries and reply drafts. Several stores, each with owners and staff, share one database and are kept apart by the API.
 
-**[Open the live demo](https://boxtopus-web-598244505740.us-central1.run.app/login)** and choose **Open the demo**, or sign in with `owner1@boxtopus.test` / `boxtopus-local-dev`. The data is fake. The first load can take a few seconds while the server wakes up.
+**[Open the live demo](https://boxtopus-web-598244505740.us-central1.run.app/login)** and choose **Open the demo**. Browse fictional orders for Tidepool Tees in a read-only staff session. No password is needed. The first load can take a few seconds.
 
 ![The orders page filtered to On hold: orders grouped by day on the left, the selected order on the right, with its items, ship-to address and totals](docs/images/orders-filtered.png)
 

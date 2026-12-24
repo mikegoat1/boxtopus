@@ -178,9 +178,9 @@ function Detail({ order, storeId, timeZone, backHref, loginNext }: { order: Orde
         </h2>
         <StatusBadge status={order.status} />
         <span className="flex-1" />
-        <Link href={assistant} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-fg">
+        {process.env["DEMO_LOGIN"] !== "1" && (<Link href={assistant} className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-fg">
           Draft a reply
-        </Link>
+        </Link>)}
       </div>
       <dl className="grid gap-3 sm:grid-cols-3">
         <div className={fact}>
@@ -202,7 +202,7 @@ function Detail({ order, storeId, timeZone, backHref, loginNext }: { order: Orde
       <Suspense fallback={<p className="rounded-lg border border-line bg-surface p-3 text-sm text-muted">Loading items and address…</p>}>
         <DetailBody storeId={storeId} order={order} timeZone={timeZone} loginNext={loginNext} />
       </Suspense>
-      <p className="text-xs text-muted">The assistant only writes drafts. Nothing is ever sent for you.</p>
+      {process.env["DEMO_LOGIN"] !== "1" && (<p className="text-xs text-muted">The assistant only writes drafts. Nothing is ever sent for you.</p>)}
     </section>
   );
 }
@@ -258,9 +258,9 @@ export async function OrdersContent({
           </p>
         </div>
         {/* A plain link on purpose: next/link would try to prefetch a download. The browser sends the session cookie. */}
-        <a href={exportHref} download className="rounded-md border border-control px-3 py-2 text-sm font-medium">
+        {process.env["DEMO_LOGIN"] !== "1" && (<a href={exportHref} download className="rounded-md border border-control px-3 py-2 text-sm font-medium">
           Export CSV
-        </a>
+        </a>)}
       </header>
 
       <details open={filtersActive} className={`rounded-lg border border-line bg-surface ${selected ? "hidden lg:block" : ""}`}>

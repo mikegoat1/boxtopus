@@ -110,7 +110,7 @@ run gcloud run jobs execute "$MIGRATE_JOB" --region "$REGION" --wait --project "
 echo "== 7. Deploy the API (one instance only: the rate limiter is in memory; it is also the spending cap)"
 run gcloud run deploy "$API_SERVICE" --image "$IMAGE_API" --region "$REGION" --port 4000 \
   --min-instances 0 --max-instances 1 --memory 512Mi --cpu 1 --allow-unauthenticated \
-  --set-env-vars "NODE_ENV=production,LOG_FORMAT=gcp,WOO_SYNC_INTERVAL_MINUTES=0,TRUST_PROXY_HOPS=${TRUST_PROXY_HOPS},ALLOWED_ORIGINS=${WEB_URL},APP_BASE_URL=${WEB_URL}" \
+  --set-env-vars "NODE_ENV=production,LOG_FORMAT=gcp,DEMO_LOGIN=${DEMO_LOGIN:-1},WOO_SYNC_INTERVAL_MINUTES=0,TRUST_PROXY_HOPS=${TRUST_PROXY_HOPS},ALLOWED_ORIGINS=${WEB_URL},APP_BASE_URL=${WEB_URL}" \
   --set-secrets "DATABASE_URL=${SECRET_DB}:latest,JWT_SECRET=${SECRET_JWT}:latest,SECRETS_ENCRYPTION_KEY=${SECRET_KEY}:latest" \
   --project "$PROJECT_ID"
 
